@@ -4,6 +4,7 @@
 
 - macOS 14 (Sonoma) or later
 - Xcode 15 or later (built and tested with Xcode 26.5)
+- For the iPhone version: iOS 17 or later, and the iOS Simulator (comes with Xcode) or an iPhone
 - Optional: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), only if you change `project.yml`
 
 ## Run it
@@ -22,9 +23,29 @@ open "build/dd/Build/Products/Release/LLM Understander.app"
 
 To install it, drag `LLM Understander.app` from `build/dd/Build/Products/Release/` into `/Applications`.
 
+## Run it on iPhone
+
+The iPhone app is a second target, **LLM Understander iOS**, built from the same source files as the Mac app. In Xcode, pick the **LLM Understander iOS** scheme and an iPhone simulator, and press **Run** (⌘R). To run it on your own iPhone, choose your team under *Signing & Capabilities* first.
+
+Or build and open it in a simulator from the terminal:
+
+```bash
+xcodebuild -project "LLM Understander.xcodeproj" -scheme "LLM Understander iOS" -sdk iphonesimulator -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath build/ios build
+```
+
+```bash
+xcrun simctl boot "iPhone 17 Pro"; open -a Simulator; xcrun simctl install booted "build/ios/Build/Products/Debug-iphonesimulator/LLM Understander.app" && xcrun simctl launch booted com.amalmehta.LLMUnderstander
+```
+
+Notes:
+- iPhone only (no iPad), portrait only.
+- The chapter list replaces the sidebar; the gear at its top opens Settings, and **Back** / **Next** at the end of each chapter move through them. Wide demos stack vertically, and a few wide tables and code blocks scroll sideways.
+- Training is the same 28k-weight model as on the Mac. It pauses when the app goes to the background and is saved, so it resumes where it stopped.
+- Launch arguments for testing: `--open attention` opens a chapter by its key (the names in `Chapter.swift`).
+
 ## Download it
 
-Get `LLM-Understander.zip` from the [latest release](https://github.com/amalmehta/LLMUnderstander/releases/latest), unzip it and move **LLM Understander** to Applications. It's signed with a Developer ID and notarized by Apple, so it opens like any other app.
+Get `LLM-Understander.zip` from the [latest release](https://github.com/amalmehta/LLMUnderstander/releases/latest), unzip it and move **LLM Understander** to Applications. Releases so far (1.0 and 1.1) are not notarized, so macOS blocks the app the first time: open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ## Make a release
 
@@ -35,6 +56,8 @@ scripts/release-mac-app.sh --publish
 ```
 
 It builds a universal app, signs it with the Developer ID Application certificate and the hardened runtime, notarizes and staples it, and attaches `LLM-Understander.zip` to a new GitHub Release named after the version. The top of the script lists the one-time setup: the certificate and a `notarytool` keychain profile.
+
+Without a Developer ID (as for 1.0 and 1.1), build a universal Release app with ad-hoc signing (`CODE_SIGN_IDENTITY=-`, `ARCHS="arm64 x86_64"`), zip it with `ditto -c -k --keepParent`, and attach it to the release as `LLM-Understander.zip` with `gh release create`.
 
 ## The website
 
@@ -103,9 +126,15 @@ Notes:
 xcodebuild -project "LLM Understander.xcodeproj" -scheme "LLM Understander" -derivedDataPath build/dd test -test-timeouts-enabled YES -default-test-execution-time-allowance 240
 ```
 
-Every push and pull request runs the engine tests and the website tests on GitHub Actions (`.github/workflows/ci.yml`), and the website deploys only if its tests pass. The UI tests run only locally, since they need a logged-in screen.
+Every push and pull request runs the engine tests and the website tests on GitHub Actions (`.github/workflows/ci.yml`), and builds the iPhone app; the website deploys only if its tests pass. The UI tests run only locally, since they need a logged-in screen.
 
 There are two test suites: 23 engine tests (about 2½ minutes) and 12 UI tests that launch the app and click through it (about 5 minutes; UI tests need the Mac unlocked, and the app will take the screen while they run). To run only the engine tests, add `-only-testing:"Engine Tests"`.
+
+The iPhone target has its own copies: the same 23 engine tests, and 5 UI tests that open every chapter from the list, scroll the Tour, use Next, make a guess and open Settings:
+
+```bash
+xcodebuild -project "LLM Understander.xcodeproj" -scheme "LLM Understander iOS" -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath build/ios test
+```
 
 The engine tests cover:
 
@@ -131,3 +160,11 @@ scripts/take-screenshots.sh
 ```
 
 This builds the app, trains the model, visits every chapter and saves one PNG per chapter to `docs/screenshots`. The terminal needs Screen Recording permission. `scripts/release-mac-app.sh --publish` refuses to run while the screenshots are older than the latest change to the app's code.
+
+For the iPhone screenshots:
+
+```bash
+scripts/take-ios-screenshots.sh
+```
+
+It builds the iPhone app, opens it in a simulator (`DEVICE="iPhone 17 Pro"` by default; pass a simulator's name or UDID that nothing else is using, since another app launched on it mid-run stops the screenshots), trains the model, and saves one screenshot per chapter to `docs/screenshots/iPhone`. Add `--long` to also save each whole chapter as one tall image (in a `long/` folder) for checking layouts; in those, system controls such as sliders and pickers show as yellow placeholders, which is how SwiftUI's image renderer draws them.

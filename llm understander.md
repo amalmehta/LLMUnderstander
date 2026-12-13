@@ -393,6 +393,10 @@ Website (asked and answered 2026-10-04): static site in web/ (TypeScript + Preac
 Decided without asking: training runs in short time slices on the main thread (no Web Worker) so it works inside the Artifact frame; the trained model is kept in the browser's local storage (`?fresh` in the URL starts untrained); the browser uses its own seeded RNG, so its toy data and runs differ in detail from the Mac app but are tested for the same behaviour; charts are hand-written SVG (no chart library); the 16 remaining chapters were ported in parallel by four helper agents, then checked together in a browser.
 
 Distribution (decided 2026-11): the Mac app is released on GitHub Releases as a universal build, signed with a Developer ID and notarized by Apple, made by scripts/release-mac-app.sh. Version 1.0 was the first release; 1.1 ships the round below.
+Asked and answered (2026-12-13): no Developer ID is set up yet, so 1.1 shipped like 1.0, ad-hoc signed (readers click Open Anyway once). The notarized script is for when the certificate exists.
+
+iPhone version (asked and answered 2026-12-13): iOS 17 or later; iPhone only, published to the App Store later by Amal, free; a second Xcode target over the same Swift sources (not a fork, not a package).
+Decided without asking: portrait only; the chapter list replaces the sidebar and Settings opens from a gear on it; the Mac layouts stay exactly as they were, and on iPhone wide panels stack, control rows wrap, a few wide tables and code blocks scroll sideways, the training loop circle is shrunk to fit, and the backprop graph and agent loop diagram are redrawn top to bottom; training uses the same 28k-weight model and pauses (and saves) when the app goes to the background; same bundle ID as the Mac app (com.amalmehta.LLMUnderstander), so one App Store record can cover both if Amal wants; the iPhone icon is the Mac icon redrawn full-bleed, since iOS adds its own rounded corners.
 
 Review round (asked and answered 2026-11-26): the user ran the "0, 5, 15" shortcut and chose all 20 items.
 - Three new chapters: 13 Reasoning Models (after Learning from Preferences), 14 Evals (before The Full Pipeline), 16 Inference (after it). 21 chapters in all.
@@ -443,3 +447,5 @@ CHANGELOG:
 - 2026-11 — website moved to GitHub Pages; repo made public
 - 2026-11-26 — release script for a signed, notarized Mac app; v1.1
 - 2026-11-26 — review round: Reasoning Models, Evals and Inference chapters; progress, guesses, Settings, opening animation; CI tests; VoiceOver; website in a Web Worker
+- 2026-12-13 — released v1.1 on GitHub (ad-hoc signed, like 1.0)
+- 2026-12-13 — iPhone version: a second target over the same sources, iOS 17, iPhone only; iPhone screenshots, UI tests and docs
