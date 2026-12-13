@@ -65,17 +65,26 @@ struct PipelineChapter: View {
                         .frame(width: 18)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(s.name).font(.title3.weight(.semibold)).foregroundStyle(s.color)
+                            if Platform.compact {
+                                // iPhone: plain label/value rows, so each stage is exactly as tall as its text.
+                                VStack(alignment: .leading, spacing: 6) {
+                                    phoneRow("Data") { Text(s.data) }
+                                    phoneRow("Goal") { Text(s.objective) }
+                                    phoneRow("Loss") { lossText(s) }
+                                    phoneRow("Learns") { Text(s.learns) }
+                                    phoneRow("Scale") { Text(s.scale) }
+                                }
+                            } else {
                             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                                 row("Data", s.data)
                                 row("Goal", s.objective)
                                 GridRow {
                                     Text("Loss").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                    Text(s.loss).font(.system(size: 12.5, design: .monospaced))
-                                        .padding(.horizontal, 6).padding(.vertical, 3)
-                                        .background(s.color.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+                                    lossText(s)
                                 }
                                 row("Learns", s.learns)
                                 row("Scale", s.scale)
+                            }
                             }
                             FlowLayout(spacing: 6) {
                                 ForEach(s.chapters) { c in
@@ -85,6 +94,7 @@ struct PipelineChapter: View {
                             }
                         }
                         .padding(.bottom, 22)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -116,6 +126,20 @@ struct PipelineChapter: View {
         }
     }
 
+    private func lossText(_ s: Stage) -> some View {
+        Text(s.loss).font(.system(size: 12.5, design: .monospaced))
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(s.color.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+    }
+
+    private func phoneRow<V: View>(_ k: String, @ViewBuilder value: () -> V) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(k).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
+            value().font(.callout).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder
     private func row(_ k: String, _ v: String) -> some View {
         GridRow {
@@ -128,8 +152,16 @@ struct PipelineChapter: View {
         Button { app.selected = c } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: c.symbol).foregroundStyle(c.section.color).frame(width: 20)
-                Text(c.title).font(.callout.weight(.semibold)).frame(width: 190, alignment: .leading)
-                Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                if Platform.compact {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.title).font(.callout.weight(.semibold))
+                        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text(c.title).font(.callout.weight(.semibold)).frame(width: 190, alignment: .leading)
+                    Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                }
                 Spacer()
             }
             .contentShape(Rectangle())

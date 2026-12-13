@@ -36,7 +36,7 @@ struct SFTChapter: View {
                     }
                 }
                 if showMask {
-                    HStack(spacing: 16) {
+                    AdaptiveStack(spacing: Platform.compact ? 6 : 16) {
                         HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color.gray.opacity(0.4)).frame(width: 14, height: 10); Text("weight 0: the model reads these but isn't graded on them") }
                         HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color.pink.opacity(0.5)).frame(width: 14, height: 10); Text("weight 1: the model is trained to produce these") }
                     }
@@ -49,7 +49,7 @@ struct SFTChapter: View {
             OwnModelTuning()
 
             Card(title: "A simpler picture: 8 whole answers", subtitle: "A toy model that chooses between 8 whole answers to \"\(PostTraining.prompt)\". The update is the real cross-entropy gradient.") {
-                HStack(alignment: .top, spacing: 20) {
+                AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                     VStack(alignment: .leading) {
                         Chart(PostTraining.answers) { a in
                             BarMark(x: .value("p", p[a.id]), y: .value("answer", a.short))
@@ -62,19 +62,19 @@ struct SFTChapter: View {
                         Text("Pink = answers that appear in the human-written demonstrations").font(.caption).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
+                        WrappingRow {
                             Button("Train 1 step") { train(1) }
                             Button("Train 25 steps") { train(25) }.buttonStyle(.borderedProminent).tint(.pink)
                             Button("Reset to base model") { logits = PostTraining.baseLogits; lossHistory = [Point(x: 0, y: PostTraining.sftLoss(logits))] }
                         }
                         HStack {
-                            Text("Learning rate \(String(format: "%.2f", lr))").frame(width: 130, alignment: .leading)
+                            Text("Learning rate \(String(format: "%.2f", lr))").frame(width: Platform.compact ? 150 : 130, alignment: .leading)
                             Slider(value: $lr, in: 0.05...2)
                         }.font(.callout)
                         Chart(lossHistory) { LineMark(x: .value("step", $0.x), y: .value("loss", $0.y)).foregroundStyle(.pink) }
                             .chartXAxisLabel("SFT steps").chartYAxisLabel("SFT loss")
                             .frame(height: 130)
-                        HStack(spacing: 10) {
+                        WrappingRow(spacing: 10) {
                             StatTile(label: "SFT loss", value: String(format: "%.2f", PostTraining.sftLoss(logits)), color: .pink)
                             StatTile(label: "Chance of a good answer", value: String(format: "%.0f%%", (p[1] + p[2]) * 100), color: .green)
                         }
@@ -121,7 +121,7 @@ private struct OwnModelTuning: View {
                 Text("Fine-tuning starts from a pretrained model. Train it first (about a minute), then come back.")
                     .font(.callout).foregroundStyle(.secondary)
             } else {
-                HStack(alignment: .top, spacing: 18) {
+                AdaptiveStack(verticalAlignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("A demonstration").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         let e = ChatTuning.demonstrations[0]
@@ -147,10 +147,25 @@ private struct OwnModelTuning: View {
                             .accessibilityLabel("Fine-tuning loss")
                             .accessibilityValue(session.loss.last.map { String(format: "%.2f after %d steps", $0.y, Int($0.x)) } ?? "not started")
                     }
-                    .frame(width: 330, alignment: .leading)
+                    .wideFrame(width: 330, alignment: .leading)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Questions it never saw").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        if Platform.compact {
+                            // No room for three columns on iPhone: one block per question.
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(session.rows) { r in
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(r.question).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        Text("before: " + r.before).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary).lineLimit(2)
+                                        Text((session.step == 0 ? "after: " : "after \(session.step) steps: ") + (r.after ?? "—"))
+                                            .font(.system(size: 12, design: .monospaced))
+                                            .foregroundStyle(r.after.map { ChatTuning.startsWithSubject($0, question: r.question) } == true ? .primary : .secondary)
+                                            .lineLimit(2)
+                                    }
+                                }
+                            }
+                        } else {
                         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                             GridRow {
                                 Text("").gridColumnAlignment(.leading)
@@ -167,7 +182,8 @@ private struct OwnModelTuning: View {
                                 }
                             }
                         }
-                        HStack(spacing: 10) {
+                        }
+                        WrappingRow(spacing: 10) {
                             StatTile(label: "Answers about the right subject", value: "\(session.subjectCount) of \(session.rows.count)", color: .pink)
                             StatTile(label: "Also using the right verb", value: "\(session.verbCount) of \(session.rows.count)", color: .green)
                         }

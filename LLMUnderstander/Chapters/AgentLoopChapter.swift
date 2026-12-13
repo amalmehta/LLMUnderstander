@@ -12,7 +12,7 @@ struct AgentLoopChapter: View {
 
             Card(title: "The agent loop") {
                 AgentLoopDiagram()
-                    .frame(height: 210)
+                    .frame(height: Platform.compact ? nil : 210)
                 Formula("""
                 context = [system_prompt, tool_definitions, user_message]
                 while True:
@@ -27,19 +27,23 @@ struct AgentLoopChapter: View {
             }
 
             Card(title: "Watch a real-shaped agent run", subtitle: "A coding agent fixes a failing test. Step through every message that passes between harness, model and tools.") {
-                HStack {
-                    Button("Back") { step = max(0, step - 1); playing = false }.disabled(step == 0)
-                    Button("Next") { step = min(events.count - 1, step + 1) }
-                        .buttonStyle(.borderedProminent).tint(.green).disabled(step == events.count - 1)
-                    Button(playing ? "Pause" : "Play") {
-                        if step == events.count - 1 { step = 0 }
-                        playing.toggle()
+                AdaptiveStack {
+                    HStack {
+                        Button("Back") { step = max(0, step - 1); playing = false }.disabled(step == 0)
+                        Button("Next") { step = min(events.count - 1, step + 1) }
+                            .buttonStyle(.borderedProminent).tint(.green).disabled(step == events.count - 1)
+                        Button(playing ? "Pause" : "Play") {
+                            if step == events.count - 1 { step = 0 }
+                            playing.toggle()
+                        }
+                        Button("Restart") { step = 0; playing = false }
                     }
-                    Button("Restart") { step = 0; playing = false }
-                    Spacer()
-                    StatTile(label: "Step", value: "\(step + 1) / \(events.count)", color: .green)
-                    StatTile(label: "Context so far", value: "\(AgentScript.contextTokens(upTo: step)) tokens", color: .blue)
-                    StatTile(label: "Model calls", value: "\(modelCalls(upTo: step))", color: .orange)
+                    if !Platform.compact { Spacer() }
+                    WrappingRow {
+                        StatTile(label: "Step", value: "\(step + 1) / \(events.count)", color: .green)
+                        StatTile(label: "Context so far", value: "\(AgentScript.contextTokens(upTo: step)) tokens", color: .blue)
+                        StatTile(label: "Model calls", value: "\(modelCalls(upTo: step))", color: .orange)
+                    }
                 }
 
                 Text(.init(events[step].note))
@@ -48,21 +52,27 @@ struct AgentLoopChapter: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
 
-                HStack(spacing: 0) {
-                    laneHeader("User & Harness", "person.2", .gray)
-                    laneHeader("Model", "brain", .orange)
-                    laneHeader("Tools", "wrench.and.screwdriver", .blue)
+                if !Platform.compact {
+                    HStack(spacing: 0) {
+                        laneHeader("User & Harness", "person.2", .gray)
+                        laneHeader("Model", "brain", .orange)
+                        laneHeader("Tools", "wrench.and.screwdriver", .blue)
+                    }
                 }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 8) {
                             ForEach(events.prefix(step + 1)) { e in
-                                HStack(spacing: 0) {
-                                    lane(e, for: [.user, .harness])
-                                    lane(e, for: [.model])
-                                    lane(e, for: [.tool])
+                                if Platform.compact {
+                                    phoneBubble(e).id(e.id)
+                                } else {
+                                    HStack(spacing: 0) {
+                                        lane(e, for: [.user, .harness])
+                                        lane(e, for: [.model])
+                                        lane(e, for: [.tool])
+                                    }
+                                    .id(e.id)
                                 }
-                                .id(e.id)
                             }
                         }
                         .padding(.vertical, 4)
@@ -94,6 +104,17 @@ struct AgentLoopChapter: View {
     private func laneHeader(_ t: String, _ icon: String, _ c: Color) -> some View {
         Label(t, systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(c)
             .frame(maxWidth: .infinity)
+    }
+
+    /// On iPhone there's no room for three lanes: one column, indented by who's speaking.
+    private func phoneBubble(_ e: AgentScript.Event) -> some View {
+        let indent: CGFloat = switch e.actor { case .user, .harness: 0; case .model: 18; case .tool: 36 }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(e.actor == .tool ? "Tools" : e.actor.rawValue)
+                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            EventBubble(event: e, highlighted: e.id == step)
+        }
+        .padding(.leading, indent).padding(.trailing, 36 - indent)
     }
 
     @ViewBuilder
@@ -148,6 +169,34 @@ struct EventBubble: View {
 /// User ⇄ Harness ⇄ Model, Harness ⇄ Tools.
 struct AgentLoopDiagram: View {
     var body: some View {
+        if Platform.compact { phoneBody } else { wideBody }
+    }
+
+    /// iPhone: User, Harness and Model top to bottom, with Tools beside the harness.
+    private var phoneBody: some View {
+        VStack(spacing: 4) {
+            box("User", "asks for something, approves risky actions", "person.fill", .purple)
+            downArrows("request", "answer")
+            HStack(spacing: 0) {
+                box("Harness", "builds the context, runs the loop, checks permissions, runs tools", "shippingbox.fill", .green)
+                arrows("calls", "results", width: 56)
+                box("Tools", "files, shell, tests, search, browser…", "wrench.and.screwdriver.fill", .blue)
+            }
+            downArrows("context", "text + tool calls")
+            box("Model", "next-token prediction — writes text or a tool call", "brain", .orange)
+        }
+    }
+
+    private func downArrows(_ down: String, _ up: String) -> some View {
+        HStack(spacing: 6) {
+            Text(down).font(.system(size: 10)).foregroundStyle(.secondary)
+            Image(systemName: "arrow.down")
+            Image(systemName: "arrow.up")
+            Text(up).font(.system(size: 10)).foregroundStyle(.secondary)
+        }
+    }
+
+    private var wideBody: some View {
         VStack(spacing: 4) {
             HStack(spacing: 0) {
                 box("User", "asks for something,\napproves risky actions", "person.fill", .purple)
@@ -177,13 +226,13 @@ struct AgentLoopDiagram: View {
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(c.opacity(0.4)))
     }
 
-    private func arrows(_ top: String, _ bottom: String) -> some View {
+    private func arrows(_ top: String, _ bottom: String, width: CGFloat = 92) -> some View {
         VStack(spacing: 2) {
             Text(top).font(.system(size: 9)).foregroundStyle(.secondary)
             Image(systemName: "arrow.right")
             Image(systemName: "arrow.left")
             Text(bottom).font(.system(size: 9)).foregroundStyle(.secondary)
         }
-        .frame(width: 92)
+        .frame(width: width)
     }
 }

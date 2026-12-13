@@ -11,13 +11,29 @@ struct TourStage: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 18).fill(Color(nsColor: .controlBackgroundColor))
+            RoundedRectangle(cornerRadius: 18).fill(Color.cardBackground)
             RoundedRectangle(cornerRadius: 18).strokeBorder(Color.primary.opacity(0.08))
             if let data {
-                scene(data)
+                if Platform.compact {
+                    // The scenes are drawn for the Mac's wide stage; on iPhone, draw them at that
+                    // size and scale the whole scene down to fit, so nothing is cut off or rearranged.
+                    GeometryReader { g in
+                        let design = CGSize(width: 540, height: 440)
+                        let k = min(g.size.width / design.width, g.size.height / design.height, 1)
+                        scene(data)
+                            .padding(20)
+                            .frame(width: design.width, height: design.height)
+                            .scaleEffect(k)
+                            .frame(width: g.size.width, height: g.size.height)
+                    }
                     .id(step)
                     .transition(.opacity)
-                    .padding(28)
+                } else {
+                    scene(data)
+                        .id(step)
+                        .transition(.opacity)
+                        .padding(28)
+                }
             }
         }
         .task(id: app.trainer.snapshotVersion) { data = TourData(trainer: app.trainer) }

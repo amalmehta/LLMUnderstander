@@ -183,6 +183,7 @@ final class AppState {
         }
     }
     var showFeedback = false
+    var showSettings = false
     /// Chapter keys the reader has read (20 seconds open, or scrolled to the end).
     private(set) var read: Set<String>
     /// The option the reader picked on each chapter's guess, by chapter key.

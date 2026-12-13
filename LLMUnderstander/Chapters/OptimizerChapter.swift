@@ -23,16 +23,17 @@ struct OptimizerChapter: View {
             Prose("Picture the loss as a landscape and the weights as a hiker in fog who can only feel the slope underfoot. Real models have billions of dimensions; here are two, so you can watch.")
 
             Card(title: "Optimizer race", subtitle: "Same start, same landscape, same number of steps. Brighter = lower loss; the minimum is the brightest spot.") {
-                HStack {
+                WrappingRow {
                     Picker("Landscape", selection: $landscape) { ForEach(Landscape.allCases) { Text($0.rawValue).tag($0) } }
-                        .frame(width: 240)
+                        .pickerName("Landscape")
+                        .frame(width: Platform.compact ? nil : 240)
                     ForEach(OptimizerKind.allCases) { k in
                         Toggle(isOn: Binding(get: { shown.contains(k) }, set: { if $0 { shown.insert(k) } else { shown.remove(k) } })) {
                             Text(k.rawValue).foregroundStyle(Self.colors[k]!)
                         }
-                        .toggleStyle(.checkbox)
+                        .checkboxToggleStyle()
                     }
-                    Spacer()
+                    if !Platform.compact { Spacer() }
                     Button(playing ? "Pause" : (progress >= maxSteps ? "Replay" : "Play")) {
                         if progress >= maxSteps { progress = 0 }
                         playing.toggle()
@@ -49,7 +50,7 @@ struct OptimizerChapter: View {
                 LandscapeCanvas(landscape: landscape, paths: paths.filter { shown.contains($0.key) }, progress: progress)
                     .frame(height: 360)
 
-                HStack(spacing: 12) {
+                WrappingRow(spacing: 12) {
                     ForEach(OptimizerKind.allCases.filter { shown.contains($0) }) { k in
                         let p = paths[k]![min(progress, maxSteps)]
                         StatTile(label: "\(k.rawValue) loss after \(progress) steps", value: String(format: "%.4f", landscape.value(p.0, p.1)), color: Self.colors[k]!)

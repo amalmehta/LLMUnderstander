@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.amalmehta
   deploymentTarget:
     macOS: "14.0"
+    iOS: "17.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -60,6 +61,60 @@ targets:
         TEST_TARGET_NAME: LLM Understander
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
+  # The iPhone app: the same sources as the Mac app. The few differences are behind
+  # #if os(iOS) / os(macOS), most of them in LLMUnderstander/UI/Platform.swift.
+  LLM Understander iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: LLMUnderstander
+    settings:
+      base:
+        PRODUCT_NAME: LLM Understander
+        PRODUCT_MODULE_NAME: LLMUnderstander
+        PRODUCT_BUNDLE_IDENTIFIER: com.amalmehta.LLMUnderstander
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: LLM Understander
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OPTIMIZATION_LEVEL: -O
+        OTHER_SWIFT_FLAGS: -enforce-exclusivity=unchecked
+  Engine Tests iOS:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: LLM Understander iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amalmehta.LLMUnderstanderTests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LLM Understander.app/LLM Understander"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        CODE_SIGN_STYLE: Automatic
+  App UI Tests iOS:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests iOS
+    dependencies:
+      - target: LLM Understander iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amalmehta.LLMUnderstanderUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: LLM Understander iOS
+        CODE_SIGN_STYLE: Automatic
 schemes:
   LLM Understander:
     build:
@@ -71,3 +126,13 @@ schemes:
       targets:
         - Engine Tests
         - App UI Tests
+  LLM Understander iOS:
+    build:
+      targets:
+        LLM Understander iOS: all
+        Engine Tests iOS: [test]
+        App UI Tests iOS: [test]
+    test:
+      targets:
+        - Engine Tests iOS
+        - App UI Tests iOS

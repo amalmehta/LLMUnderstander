@@ -53,20 +53,20 @@ struct WorkflowsChapter: View {
             Prose("Not every useful system is a free-running agent. Often the best design is a **workflow**: model calls wired together in a fixed pattern by ordinary code. And whenever a system can choose between options — prompts, models, tools, strategies — it faces the oldest problem in RL: **explore or exploit?**")
 
             Card(title: "Six common patterns", subtitle: "From most predictable to most autonomous") {
-                Picker("", selection: $pattern) { ForEach(Pattern.allCases) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented).labelsHidden()
-                HStack(spacing: 6) {
+                Picker("Pattern", selection: $pattern) { ForEach(Pattern.allCases) { Text($0.rawValue).tag($0) } }
+                    .segmentedOrMenu().labelsHidden().pickerName("Pattern")
+                (Platform.compact ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))) {
                     ForEach(Array(pattern.steps.enumerated()), id: \.offset) { i, s in
                         VStack(spacing: 3) {
                             Text(s.0).font(.system(size: 13, weight: .semibold)).multilineTextAlignment(.center)
                             if !s.1.isEmpty { Text(s.1).font(.system(size: 10.5)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                         }
                         .padding(8)
-                        .frame(maxWidth: .infinity, minHeight: 70)
+                        .frame(maxWidth: .infinity, minHeight: Platform.compact ? 0 : 70)
                         .background(color(i).opacity(0.13), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(color(i).opacity(0.45)))
                         if i < pattern.steps.count - 1 {
-                            Image(systemName: pattern == .evaluator && i == 3 || pattern == .agent && i == 3 ? "arrow.uturn.left" : "arrow.right")
+                            Image(systemName: pattern == .evaluator && i == 3 || pattern == .agent && i == 3 ? (Platform.compact ? "arrow.uturn.up" : "arrow.uturn.left") : (Platform.compact ? "arrow.down" : "arrow.right"))
                                 .foregroundStyle(.secondary).font(.caption)
                         }
                     }
@@ -98,12 +98,12 @@ struct WorkflowsChapter: View {
     private var votingCard: some View {
         let ns = stride(from: 1, through: 21, by: 2).map { $0 }
         return Card(title: "Why ask more than once?", subtitle: "Each attempt is independently right with probability p. Exact binomial maths.") {
-            HStack {
-                Text("Single attempt right: \(Int(p * 100))%").monospacedDigit().frame(width: 200, alignment: .leading)
+            AdaptiveStack(spacing: 2) {
+                Text("Single attempt right: \(Int(p * 100))%").monospacedDigit().wideFrame(width: 200, alignment: .leading)
                 Slider(value: $p, in: 0.05...0.95)
             }.font(.callout)
-            HStack {
-                Text("Attempts: \(Int(n))").monospacedDigit().frame(width: 200, alignment: .leading)
+            AdaptiveStack(spacing: 2) {
+                Text("Attempts: \(Int(n))").monospacedDigit().wideFrame(width: 200, alignment: .leading)
                 Slider(value: $n, in: 1...21, step: 2)
             }.font(.callout)
             Chart {
@@ -120,7 +120,7 @@ struct WorkflowsChapter: View {
             .chartXScale(domain: 1...21)
             .chartXAxisLabel("attempts")
             .frame(height: 180)
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 StatTile(label: "One attempt", value: String(format: "%.0f%%", p * 100), color: .gray)
                 StatTile(label: "Majority of \(Int(n))", value: String(format: "%.0f%%", Sampling.majority(p: p, n: Int(n)) * 100), color: .blue)
                 StatTile(label: "Any of \(Int(n)), checked", value: String(format: "%.0f%%", Sampling.anyCorrect(p: p, n: Int(n)) * 100), color: .green)
@@ -143,17 +143,17 @@ struct WorkflowsChapter: View {
     private var banditCard: some View {
         let st = states[focus]!
         return Card(title: "Multi-armed bandit: explore or exploit?", subtitle: "Five prompts with hidden success rates. Four strategies each get \(total) tries. Regret = successes lost by not always using the best prompt.") {
-            HStack {
+            WrappingRow {
                 Button(remaining > 0 ? "Running…" : "Run \(total) tries") {
                     if states.values.first!.t >= total { resetBandit(newSeed: false) }
                     remaining = total
                 }
                 .buttonStyle(.borderedProminent).tint(.green).disabled(remaining > 0)
                 Button("New random run") { resetBandit(newSeed: true); remaining = total }
-                Spacer()
+                if !Platform.compact { Spacer() }
                 Text("Tries: \(states.values.first!.t)").monospacedDigit().font(.callout)
             }
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 VStack(alignment: .leading) {
                     Text("Cumulative regret (lower is better)").font(.subheadline.weight(.semibold))
                     Chart {
@@ -170,7 +170,7 @@ struct WorkflowsChapter: View {
                     .frame(height: 230)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Picker("Strategy", selection: $focus) { ForEach(Bandit.Strategy.allCases) { Text($0.rawValue).tag($0) } }
+                    Picker("Strategy", selection: $focus) { ForEach(Bandit.Strategy.allCases) { Text($0.rawValue).tag($0) } }.pickerName("Strategy")
                     Text("How often \(focus.rawValue) tried each prompt").font(.subheadline.weight(.semibold))
                     Chart(Bandit.arms) { a in
                         BarMark(x: .value("tries", st.pulls[a.id]), y: .value("arm", "\(a.name) (\(Int(a.rate * 100))%)"))
@@ -181,10 +181,10 @@ struct WorkflowsChapter: View {
                     }
                     .frame(height: 170)
                 }
-                .frame(width: 340)
+                .wideFrame(width: 340)
             }
             Text(.init("**\(focus.rawValue):** \(focus.explanation)")).font(.callout).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 ForEach(Bandit.Strategy.allCases) { s in
                     StatTile(label: "\(s.rawValue) regret", value: String(format: "%.1f", states[s]!.regret), color: Self.colors[s]!)
                 }

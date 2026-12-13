@@ -32,8 +32,8 @@ struct PreferencesChapter: View {
             Prose("Below is the same toy model as in the SFT chapter (one prompt, 8 possible answers). The steps are the real algorithms.")
 
             Picker("", selection: $tab) {
-                Text("1 · Collect comparisons").tag(0)
-                Text("2 · Train a reward model").tag(1)
+                Text(Platform.compact ? "1 · Compare" : "1 · Collect comparisons").tag(0)
+                Text(Platform.compact ? "2 · Reward" : "2 · Train a reward model").tag(1)
                 Text("3 · RLHF").tag(2)
                 Text("4 · DPO").tag(3)
             }
@@ -63,9 +63,9 @@ struct PreferencesChapter: View {
     private var comparisons: some View {
         Card(title: "Human comparisons", subtitle: "\(data.count) judgements: for the same prompt, which of two answers is better?") {
             ForEach(data.prefix(4)) { c in
-                HStack(alignment: .top, spacing: 12) {
+                AdaptiveStack(verticalAlignment: .top, spacing: 12) {
                     answerBox(c.chosen, chosen: true)
-                    Text("vs").foregroundStyle(.secondary).padding(.top, 20)
+                    Text("vs").foregroundStyle(.secondary).padding(.top, Platform.compact ? 0 : 20)
                     answerBox(c.rejected, chosen: false)
                 }
             }
@@ -75,7 +75,7 @@ struct PreferencesChapter: View {
                     .foregroundStyle(Color.pink.opacity(0.6))
                     .annotation(position: .trailing) { Text(shown == 0 ? "never shown to labellers" : "\(won)/\(shown) wins").font(.caption2) }
             }
-            .chartXScale(domain: 0...1)
+            .chartXScale(domain: 0...(Platform.compact ? 1.3 : 1))
             .frame(height: 300)
             Prose("Two realistic flaws are built in. Labellers **slightly favour longer answers**, a known bias. And the **long rambling essay never appeared** in the labelled data. Watch what the next steps do with that.")
         }
@@ -97,15 +97,15 @@ struct PreferencesChapter: View {
 
     private var rewardModel: some View {
         Card(title: "Reward model", subtitle: "Learns a score r(answer) such that preferred answers score higher. Here: a weighted sum of 3 features.") {
-            HStack {
+            WrappingRow {
                 Button("Train 50 steps") { trainRM(50) }.buttonStyle(.borderedProminent).tint(.pink)
                 Button("Train to convergence") { trainRM(400 - rmSteps) }.disabled(rmSteps >= 400)
                 Button("Reset") { rm = PostTraining.RewardModel(); rmSteps = 0; rmHistory = [] }
-                Spacer()
+                if !Platform.compact { Spacer() }
                 StatTile(label: "Steps", value: "\(rmSteps)", color: .gray)
                 StatTile(label: "Agrees with labellers", value: String(format: "%.0f%%", rm.accuracy(data) * 100), color: .green)
             }
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 VStack(alignment: .leading) {
                     Text("Learned weights").font(.subheadline.weight(.semibold))
                     Chart(Array(zip(["helpfulness", "politeness", "length"], rm.w)), id: \.0) { n, v in
@@ -115,7 +115,7 @@ struct PreferencesChapter: View {
                     .frame(height: 180)
                     Text("It learns to like length — because the labellers did.").font(.caption).foregroundStyle(.secondary)
                 }
-                .frame(width: 260)
+                .wideFrame(width: 260)
                 VStack(alignment: .leading) {
                     Text("Reward model's score vs. what's really good").font(.subheadline.weight(.semibold))
                     let rewards = rm.rewards
@@ -157,18 +157,22 @@ struct PreferencesChapter: View {
         let beta = pow(10, logBeta)
         let p = Num.softmax(policy), ref = Num.softmax(PostTraining.sftLogits)
         return Card(title: "RLHF: optimise the reward, but stay close to the SFT model", subtitle: "Objective: expected reward − β × KL(policy ‖ SFT model)") {
-            HStack {
-                Button(rlRunning ? "Running…" : "Run RL (\(rlTotal) steps)") { policy = PostTraining.sftLogits; rlStep = 0; rlHistory = []; rlRunning = true }
-                    .buttonStyle(.borderedProminent).tint(.pink).disabled(rlRunning)
-                Button("Reset") { rlRunning = false; policy = PostTraining.sftLogits; rlStep = 0; rlHistory = [] }
-                Spacer()
-                Text("KL leash β = \(String(format: "%.2f", beta))").monospacedDigit().frame(width: 150, alignment: .trailing)
-                Slider(value: $logBeta, in: -1.6...0.7).frame(width: 220)
+            AdaptiveStack {
+                HStack {
+                    Button(rlRunning ? "Running…" : "Run RL (\(rlTotal) steps)") { policy = PostTraining.sftLogits; rlStep = 0; rlHistory = []; rlRunning = true }
+                        .buttonStyle(.borderedProminent).tint(.pink).disabled(rlRunning)
+                    Button("Reset") { rlRunning = false; policy = PostTraining.sftLogits; rlStep = 0; rlHistory = [] }
+                }
+                if !Platform.compact { Spacer() }
+                HStack {
+                    Text("KL leash β = \(String(format: "%.2f", beta))").monospacedDigit().frame(width: 150, alignment: Platform.compact ? .leading : .trailing)
+                    Slider(value: $logBeta, in: -1.6...0.7).wideFrame(width: 220)
+                }
             }
-            HStack(spacing: 8) {
+            WrappingRow(spacing: 8) {
                 presetBeta("weak leash 0.05", 0.05); presetBeta("balanced 0.5", 0.5); presetBeta("tight leash 3", 3)
             }
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 Chart {
                     ForEach(PostTraining.answers) { a in
                         BarMark(x: .value("p", p[a.id]), y: .value("answer", a.short))
@@ -190,7 +194,7 @@ struct PreferencesChapter: View {
                     .chartXScale(domain: 0...rlTotal)
                     .chartXAxisLabel("RL steps")
                     .frame(height: 200)
-                    HStack(spacing: 8) {
+                    WrappingRow(spacing: 8) {
                         StatTile(label: "Reward score", value: String(format: "%.2f", PostTraining.expected(p, trainedRewards)), color: .pink)
                         StatTile(label: "True quality", value: String(format: "%.2f", PostTraining.expected(p, PostTraining.quality)), color: .green)
                         StatTile(label: "KL from SFT", value: String(format: "%.2f", PostTraining.kl(p, ref)), color: .gray)
@@ -220,15 +224,19 @@ struct PreferencesChapter: View {
     private var dpo: some View {
         let p = Num.softmax(dpoPolicy), ref = Num.softmax(PostTraining.sftLogits)
         return Card(title: "DPO: Direct Preference Optimisation", subtitle: "No reward model, no RL loop — a classification loss on the comparisons themselves") {
-            HStack {
-                Button(dpoRunning ? "Running…" : "Run DPO (\(dpoTotal) steps)") { dpoPolicy = PostTraining.sftLogits; dpoStep = 0; dpoHistory = []; dpoRunning = true }
-                    .buttonStyle(.borderedProminent).tint(.pink).disabled(dpoRunning)
-                Button("Reset") { dpoRunning = false; dpoPolicy = PostTraining.sftLogits; dpoStep = 0; dpoHistory = [] }
-                Spacer()
-                Text("β = \(String(format: "%.2f", dpoBeta))").monospacedDigit()
-                Slider(value: $dpoBeta, in: 0.05...2).frame(width: 220)
+            AdaptiveStack {
+                HStack {
+                    Button(dpoRunning ? "Running…" : "Run DPO (\(dpoTotal) steps)") { dpoPolicy = PostTraining.sftLogits; dpoStep = 0; dpoHistory = []; dpoRunning = true }
+                        .buttonStyle(.borderedProminent).tint(.pink).disabled(dpoRunning)
+                    Button("Reset") { dpoRunning = false; dpoPolicy = PostTraining.sftLogits; dpoStep = 0; dpoHistory = [] }
+                }
+                if !Platform.compact { Spacer() }
+                HStack {
+                    Text("β = \(String(format: "%.2f", dpoBeta))").monospacedDigit()
+                    Slider(value: $dpoBeta, in: 0.05...2).wideFrame(width: 220)
+                }
             }
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 Chart {
                     ForEach(PostTraining.answers) { a in
                         BarMark(x: .value("p", p[a.id]), y: .value("answer", a.short)).foregroundStyle(a.id == 5 ? Color.orange : Color.purple)
@@ -241,7 +249,7 @@ struct PreferencesChapter: View {
                     Chart(dpoHistory) { LineMark(x: .value("step", $0.x), y: .value("loss", $0.y)).foregroundStyle(.purple) }
                         .chartXScale(domain: 0...dpoTotal).chartXAxisLabel("DPO steps").chartYAxisLabel("DPO loss")
                         .frame(height: 180)
-                    HStack(spacing: 8) {
+                    WrappingRow(spacing: 8) {
                         StatTile(label: "True quality", value: String(format: "%.2f", PostTraining.expected(p, PostTraining.quality)), color: .green)
                         StatTile(label: "Essay probability", value: String(format: "%.1f%%", p[5] * 100), color: .orange)
                         StatTile(label: "KL from SFT", value: String(format: "%.2f", PostTraining.kl(p, ref)), color: .gray)

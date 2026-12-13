@@ -7,31 +7,42 @@ struct ChapterPage<Content: View>: View {
     let chapter: Chapter
     @ViewBuilder var content: Content
     @Environment(AppState.self) private var app
+    @Environment(\.chapterPageScrolls) private var scrolls
     @State private var viewport: CGFloat = 0
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                header
-                if let g = chapter.guess {
-                    GuessCard(chapter: chapter, question: g.question, options: g.options, answer: g.answer, why: g.why)
+        if scrolls {
+            ScrollView { page }
+                .coordinateSpace(name: ChapterPageSpace.name)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+                #if os(iOS)
+                .background(Color.pageBackground)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .navigationTitle(chapter.title)
+                // Counts as read after 20 seconds on the page (or on reaching the end, below).
+                .task(id: chapter) {
+                    try? await Task.sleep(for: .seconds(20))
+                    if !Task.isCancelled { app.markRead(chapter) }
                 }
-                content
-                footer
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: Platform.compact ? 22 : 26) {
+            header
+            if let g = chapter.guess {
+                GuessCard(chapter: chapter, question: g.question, options: g.options, answer: g.answer, why: g.why)
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 30)
-            .frame(maxWidth: 1000, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            content
+            footer
         }
-        .coordinateSpace(name: ChapterPageSpace.name)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-        .navigationTitle(chapter.title)
-        // Counts as read after 20 seconds on the page (or on reaching the end, below).
-        .task(id: chapter) {
-            try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled { app.markRead(chapter) }
-        }
+        .padding(.horizontal, Platform.compact ? 16 : 36)
+        .padding(.vertical, Platform.compact ? 18 : 30)
+        .frame(maxWidth: 1000, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private var header: some View {
@@ -41,23 +52,27 @@ struct ChapterPage<Content: View>: View {
                 .tracking(1.2)
                 .foregroundStyle(chapter.section.color)
             Text(chapter.title)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(.system(size: Platform.compact ? 28 : 34, weight: .bold, design: .rounded))
+                .fixedSize(horizontal: false, vertical: true)
             Text(chapter.tagline)
-                .font(.title3)
+                .font(Platform.compact ? .body : .title3)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var footer: some View {
         HStack {
             if let p = chapter.previous {
-                Button { app.selected = p } label: { Label(p.title, systemImage: "chevron.left") }
-                    .help("Previous chapter (⌘[)")
+                Button { app.selected = p } label: {
+                    Label(Platform.compact ? "Back" : p.title, systemImage: "chevron.left")
+                }
+                .help("Previous chapter (⌘[)")
             }
             Spacer()
             if let n = chapter.next {
                 Button { app.selected = n } label: {
-                    HStack { Text("Next: \(n.title)"); Image(systemName: "chevron.right") }
+                    HStack { Text("Next: \(n.title)").lineLimit(1); Image(systemName: "chevron.right") }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(n.section.color)
@@ -70,6 +85,11 @@ struct ChapterPage<Content: View>: View {
             if viewport > 0 && y < viewport { app.markRead(chapter) }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// False when a page is rendered whole for review (iPhone screenshots), so it isn't clipped to the screen.
+    @Entry var chapterPageScrolls = true
 }
 
 enum ChapterPageSpace { static let name = "chapter page" }
@@ -137,12 +157,25 @@ struct Formula: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text)
-            .font(.system(size: 14, design: .monospaced))
-            .textSelection(.enabled)
-            .padding(10)
+        if Platform.compact {
+            // Aligned columns of maths read better scrolled sideways than wrapped.
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(text)
+                    .font(.system(size: 13, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize()
+                    .padding(10)
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            Text(text)
+                .font(.system(size: 14, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        }
     }
 }
 
@@ -157,7 +190,7 @@ struct Card<Content: View>: View {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                    if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
+                    if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             content
@@ -165,9 +198,9 @@ struct Card<Content: View>: View {
         // VoiceOver: the card is a named group, so each chart inside is announced with the card's title.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title ?? "")
-        .padding(18)
+        .padding(Platform.compact ? 14 : 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(nsColor: .controlBackgroundColor)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.cardBackground))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.08)))
     }
 }
@@ -361,28 +394,38 @@ struct ModelStatusBanner: View {
     @Environment(AppState.self) private var app
     var body: some View {
         let t = app.trainer
-        HStack(spacing: 12) {
-            Image(systemName: t.isTrained ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(t.isTrained ? .green : .orange)
-                .font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(t.isTrained
-                     ? "Using the tiny model after \(t.step) training steps."
-                     : (t.step == 0 ? "The tiny model is untrained — its insides are random noise." : "The tiny model has trained \(t.step) steps, but isn't good yet."))
-                    .font(.subheadline.weight(.semibold))
-                Text(lossLine(t) + " Everything below is computed live by a real \(Format.big(Double(t.parameterCount)))-parameter transformer running on this Mac.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        AdaptiveStack(horizontalAlignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: t.isTrained ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(t.isTrained ? .green : .orange)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t.isTrained
+                         ? "Using the tiny model after \(t.step) training steps."
+                         : (t.step == 0 ? "The tiny model is untrained — its insides are random noise." : "The tiny model has trained \(t.step) steps, but isn't good yet."))
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(lossLine(t) + " Everything below is computed live by a real \(Format.big(Double(t.parameterCount)))-parameter transformer running on this \(Platform.deviceName).")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !Platform.compact { Spacer() }
             }
-            Spacer()
-            if t.isRunning {
-                ProgressView().controlSize(.small)
-                Text("training… step \(t.step)").font(.caption).monospacedDigit()
-            } else if !t.finished {
-                Button(t.isTrained ? "Keep training" : "Train it now") { t.start() }
-                Button("Watch it learn") { app.selected = .trainingLoop }.buttonStyle(.link)
+            HStack(spacing: 12) {
+                if t.isRunning {
+                    ProgressView().controlSize(.small)
+                    Text("training… step \(t.step)").font(.caption).monospacedDigit()
+                } else if !t.finished {
+                    Button(t.isTrained ? "Keep training" : "Train it now") { t.start() }
+                        #if os(iOS)
+                        .buttonStyle(.bordered)
+                        #endif
+                    Button("Watch it learn") { app.selected = .trainingLoop }.linkButtonStyle()
+                }
             }
+            .padding(.leading, Platform.compact ? 34 : 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background((t.isTrained ? Color.green : Color.orange).opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
     }
@@ -401,7 +444,8 @@ struct FlowRow: View {
     let steps: [Step]
     @Environment(AppState.self) private var app
     var body: some View {
-        HStack(spacing: 6) {
+        let layout = Platform.compact ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        layout {
             ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
                 Button { if let c = s.chapter { app.selected = c } } label: {
                     VStack(spacing: 4) {
@@ -409,14 +453,14 @@ struct FlowRow: View {
                         Text(s.detail).font(.system(size: 10.5)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .padding(10)
-                    .frame(maxWidth: .infinity, minHeight: 74)
+                    .frame(maxWidth: .infinity, minHeight: Platform.compact ? 0 : 74)
                     .background(s.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(s.color.opacity(0.5)))
                 }
                 .buttonStyle(.plain)
                 .help(s.chapter.map { "Open chapter: \($0.title)" } ?? "")
                 if i < steps.count - 1 {
-                    Image(systemName: "arrow.right").foregroundStyle(.secondary).font(.caption)
+                    Image(systemName: Platform.compact ? "arrow.down" : "arrow.right").foregroundStyle(.secondary).font(.caption)
                 }
             }
         }
@@ -461,7 +505,7 @@ struct GuessCard: View {
                 Spacer()
                 if picked != nil {
                     Button("Guess again") { withAnimation(.easeOut(duration: 0.2)) { app.clearGuess(for: chapter) } }
-                        .buttonStyle(.link).font(.caption)
+                        .linkButtonStyle().font(.caption)
                 }
             }
             Text(question).font(.system(size: 15, weight: .medium)).fixedSize(horizontal: false, vertical: true)
@@ -502,8 +546,8 @@ struct GuessCard: View {
     }
 
     private func fill(_ i: Int, _ picked: Int?) -> Color {
-        guard let picked else { return Color(nsColor: .controlBackgroundColor) }
+        guard let picked else { return Color.cardBackground }
         if i == answer { return Color.green.opacity(0.15) }
-        return i == picked ? Color.secondary.opacity(0.12) : Color(nsColor: .controlBackgroundColor)
+        return i == picked ? Color.secondary.opacity(0.12) : Color.cardBackground
     }
 }

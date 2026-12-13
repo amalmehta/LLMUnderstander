@@ -23,8 +23,9 @@ struct NextTokenChapter: View {
             Prose("At the top of the stack, the model outputs one score (a **logit**) per vocabulary token. **Softmax** turns the scores into probabilities that add up to 100%. That list *is* the model's prediction: not one answer, but a bet spread across every possible next token.")
 
             Card(title: "Ask the model what comes next", subtitle: "Real probabilities from the tiny model") {
-                HStack {
+                AdaptiveStack(spacing: 8) {
                     TextField("Prompt", text: $prompt).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
+                    HStack {
                     Button("Sample next") {
                         let i = Num.sample(probs, rng: &rng)
                         prompt += String(tok.vocab[i])
@@ -34,8 +35,9 @@ struct NextTokenChapter: View {
                         if let i = probs.indices.max(by: { probs[$0] < probs[$1] }) { prompt += String(tok.vocab[i]) }
                     }
                     Button("Reset") { prompt = "the cat " }
+                    }
                 }
-                let top = probs.enumerated().sorted { $0.element > $1.element }.prefix(14)
+                let top = probs.enumerated().sorted { $0.element > $1.element }.prefix(Platform.compact ? 9 : 14)
                 ProbabilityBars(items: top.map { .init(id: $0.offset, label: tok.display($0.offset), p: $0.element) }, color: .teal)
                 HStack {
                     Text("Temperature \(String(format: "%.2f", temperature))").monospacedDigit().frame(width: 140, alignment: .leading)
@@ -47,7 +49,7 @@ struct NextTokenChapter: View {
             }
 
             Card(title: "Scoring a guess: the loss", subtitle: "Training needs one number that says how wrong the prediction was") {
-                HStack(alignment: .top, spacing: 24) {
+                AdaptiveStack(verticalAlignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("Suppose the real next character was")
@@ -57,7 +59,7 @@ struct NextTokenChapter: View {
                             .labelsHidden().frame(width: 70)
                         }
                         let p = rawProbs[actual]
-                        HStack(spacing: 12) {
+                        WrappingRow(spacing: 12) {
                             StatTile(label: "Model gave it", value: String(format: "%.1f%%", p * 100), color: .teal)
                             StatTile(label: "Loss = −log(p)", value: String(format: "%.2f", -log(p)), color: .orange)
                         }
@@ -91,7 +93,7 @@ struct NextTokenChapter: View {
                                       sub: String(format: "%.1f", l))
                         }
                     }
-                    HStack(spacing: 12) {
+                    WrappingRow(spacing: 12) {
                         StatTile(label: "Average loss (what training reports)", value: String(format: "%.2f", losses.reduce(0, +) / Double(losses.count)), color: .orange)
                         StatTile(label: "Random guessing would be", value: String(format: "%.2f", log(Double(tok.size))), color: .gray)
                     }

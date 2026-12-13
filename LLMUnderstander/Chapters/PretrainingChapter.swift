@@ -20,8 +20,9 @@ struct PretrainingChapter: View {
                 Text("4 · Thousands of GPUs").tag(3)
                 Text("5 · Tiny vs real").tag(4)
             }
-            .pickerStyle(.segmented)
+            .segmentedOrMenu()
             .labelsHidden()
+            .pickerName("Part")
 
             switch tab {
             case 0: data
@@ -59,16 +60,27 @@ struct PretrainingChapter: View {
             ]
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(stages, id: \.0) { s in
-                    HStack(spacing: 12) {
-                        Text(s.0).font(.callout.weight(.semibold)).frame(width: 190, alignment: .trailing)
-                        GeometryReader { g in
-                            RoundedRectangle(cornerRadius: 6).fill(s.3.opacity(0.55))
-                                .frame(width: g.size.width * s.2)
-                                .frame(maxWidth: .infinity)
+                    let bar = GeometryReader { g in
+                        RoundedRectangle(cornerRadius: 6).fill(s.3.opacity(0.55))
+                            .frame(width: g.size.width * s.2)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .frame(height: 22)
+                    .accessibilityHidden(true)
+                    if Platform.compact {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 10) {
+                                Text(s.0).font(.callout.weight(.semibold)).frame(width: 130, alignment: .leading)
+                                bar
+                            }
+                            Text(s.1).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
-                        .frame(height: 22)
-                        .accessibilityHidden(true)
-                        Text(s.1).font(.caption).foregroundStyle(.secondary).frame(width: 280, alignment: .leading)
+                    } else {
+                        HStack(spacing: 12) {
+                            Text(s.0).font(.callout.weight(.semibold)).frame(width: 190, alignment: .trailing)
+                            bar
+                            Text(s.1).font(.caption).foregroundStyle(.secondary).frame(width: 280, alignment: .leading)
+                        }
                     }
                 }
             }
@@ -80,8 +92,8 @@ struct PretrainingChapter: View {
 
     private var packing: some View {
         Card(title: "Packing documents into fixed-length rows", subtitle: "GPUs want rectangular batches: (batch size × context length)") {
-            HStack {
-                Text("Context length \(Int(context)) tokens").frame(width: 200, alignment: .leading)
+            AdaptiveStack(spacing: 2) {
+                Text("Context length \(Int(context)) tokens").wideFrame(width: 200, alignment: .leading)
                 Slider(value: $context, in: 16...96, step: 8)
             }.font(.callout)
             let rows = Self.pack(context: Int(context))
@@ -100,6 +112,7 @@ struct PretrainingChapter: View {
                     }
                 }
             }
+            .scrollsSidewaysOnPhone()
             Prose("Documents are joined end to end with an **end-of-text** token between them, then cut into rows. One row can hold the end of one document and the start of the next. The end-of-text token teaches the model that what follows is unrelated. A batch of 1,024 rows × 8,192 tokens is ~8 million tokens per step.")
         }
     }
@@ -141,8 +154,8 @@ struct PretrainingChapter: View {
         let opt = ScalingLaw.optimum(compute: c)
         let curves = [logC - 2, logC, logC + 2].map { lc in (lc, ScalingLaw.sweep(compute: pow(10, lc))) }
         return Card(title: "Scaling laws: how big a model, for how much compute?", subtitle: "Predicted final loss = E + A/N^α + B/D^β (Chinchilla form; constants from the 2024 Epoch AI replication)") {
-            HStack {
-                Text("Compute budget \(Format.sci(c)) FLOPs").monospacedDigit().frame(width: 260, alignment: .leading)
+            AdaptiveStack(spacing: 2) {
+                Text("Compute budget \(Format.sci(c)) FLOPs").monospacedDigit().wideFrame(width: 260, alignment: .leading)
                 Slider(value: $logC, in: 18...26)
             }.font(.callout)
             Chart {
@@ -164,7 +177,7 @@ struct PretrainingChapter: View {
             } }
             .chartXAxisLabel("model size (parameters)").chartYAxisLabel("predicted loss")
             .frame(height: 260)
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 StatTile(label: "Best model size", value: Format.big(opt.params), color: .orange)
                 StatTile(label: "Train it on", value: Format.big(opt.tokens) + " tokens", color: .blue)
                 StatTile(label: "Tokens per parameter", value: String(format: "%.0f", opt.tokens / opt.params), color: .green)
@@ -178,13 +191,13 @@ struct PretrainingChapter: View {
     // MARK: - Parallelism
 
     private var parallel: some View {
-        Card(title: "Data parallelism: many GPUs, one model", subtitle: "Click through the steps of one training step on \(workers) GPUs") {
+        Card(title: "Data parallelism: many GPUs, one model", subtitle: "\(Platform.click) through the steps of one training step on \(workers) GPUs") {
             Stepper("GPUs: \(workers)", value: $workers, in: 2...8).frame(width: 160)
             let grads: [[Double]] = (0..<workers).map { w in
                 var r = SplitMix64(seed: UInt64(w + 1)); return (0..<4).map { _ in (r.normal() * 0.5 + 0.3) }
             }
             let avg = (0..<4).map { j in grads.map { $0[j] }.reduce(0, +) / Double(workers) }
-            HStack(alignment: .top, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: Platform.compact ? 4 : workers), spacing: 10) {
                 ForEach(0..<workers, id: \.self) { w in
                     VStack(spacing: 6) {
                         Image(systemName: "cpu").font(.title2).foregroundStyle(.orange)
@@ -232,7 +245,7 @@ struct PretrainingChapter: View {
         let t = app.trainer
         let ours = Double(t.parameterCount), ourTokens = Double(t.settings.totalSteps * t.settings.batchSize * t.config.context)
         let rows: [(String, Double, Double, String)] = [
-            ("Our tiny model", ours, ourTokens, "a laptop CPU, ~1 minute"),
+            ("Our tiny model", ours, ourTokens, Platform.compact ? "a phone CPU, minutes" : "a laptop CPU, ~1 minute"),
             ("GPT-2 (2019)", 1.5e9, 1e10, "token count and hardware estimated"),
             ("GPT-3 (2020)", 175e9, 300e9, "thousands of GPUs, weeks"),
             ("Llama 3 405B (2024)", 405e9, 15.6e12, "~16,000 H100 GPUs, months"),
@@ -254,6 +267,7 @@ struct PretrainingChapter: View {
                 }
             }
             .font(.callout)
+            .scrollsSidewaysOnPhone()
             Prose("From our model to a frontier model is roughly **10¹⁴× more compute**. The algorithm is the one you watched in Chapter 9.")
         }
     }

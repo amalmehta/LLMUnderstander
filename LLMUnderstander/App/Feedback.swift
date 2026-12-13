@@ -22,6 +22,7 @@ struct FeedbackTab: View {
 struct FeedbackSheet: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var kind = "Idea"
     @State private var text = ""
 
@@ -50,7 +51,12 @@ struct FeedbackSheet: View {
             }
         }
         .padding(22)
+        #if os(macOS)
         .frame(width: 500)
+        #else
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.medium, .large])
+        #endif
     }
 
     private func open() {
@@ -59,6 +65,6 @@ struct FeedbackSheet: View {
         let body = "\(text)\n\n---\nChapter: \(chapter)\nApp version: \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")"
         var c = URLComponents(string: "\(Self.repo)/issues/new")!
         c.queryItems = [URLQueryItem(name: "title", value: title), URLQueryItem(name: "body", value: body)]
-        if let url = c.url { NSWorkspace.shared.open(url) }
+        if let url = c.url { openURL(url) }
     }
 }

@@ -56,6 +56,30 @@ struct BackpropChapter: View {
             Prose("Computing that one weight at a time would take forever with billions of weights. **Backpropagation** gets all of them in one backward sweep, costing only about twice a forward pass. It's just the chain rule from calculus, applied from the loss backwards.")
 
             Card(title: "Step through backprop on a one-neuron model", subtitle: "L = (w·x + b − y)²   — gradients computed by the same autograd engine that trains the tiny GPT") {
+                if Platform.compact {
+                    // iPhone: the same graph, flowing top to bottom.
+                    VStack(spacing: 6) {
+                        HStack(spacing: 12) {
+                            node("x", "input", g, revealedValues, revealedGrads, .gray)
+                            node("w", "weight", g, revealedValues, revealedGrads, .blue)
+                        }
+                        downArrow
+                        HStack(spacing: 12) {
+                            node("m", "w × x", g, revealedValues, revealedGrads, .teal)
+                            node("b", "weight", g, revealedValues, revealedGrads, .blue)
+                        }
+                        downArrow
+                        node("ŷ", "m + b", g, revealedValues, revealedGrads, .teal)
+                        downArrow
+                        HStack(spacing: 8) {
+                            node("e", "ŷ − y (y = 7)", g, revealedValues, revealedGrads, .teal)
+                            arrow
+                            node("L", "e²", g, revealedValues, revealedGrads, .orange)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                } else {
                 HStack(spacing: 8) {
                     VStack(spacing: 12) {
                         node("x", "input", g, revealedValues, revealedGrads, .gray)
@@ -75,12 +99,14 @@ struct BackpropChapter: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
+                }
 
                 Text(steps[step].text).font(.system(size: 15)).frame(minHeight: 44, alignment: .topLeading)
-                HStack {
+                    .fixedSize(horizontal: false, vertical: true)
+                WrappingRow {
                     Button("Back") { step = max(0, step - 1) }.disabled(step == 0)
                     Button("Next") { step = min(steps.count - 1, step + 1) }.buttonStyle(.borderedProminent).disabled(step == steps.count - 1)
-                    Spacer()
+                    if !Platform.compact { Spacer() }
                     Button("Take a gradient step") {
                         if history.isEmpty { history.append(Point(x: 0, y: g.values["L"]!)) }
                         w -= lr * g.grads["w"]!
@@ -100,26 +126,27 @@ struct BackpropChapter: View {
             }
 
             Card(title: "The same thing, on every weight of the real model", subtitle: "Gradient check: compare backprop's answer with brute force (nudge the weight, re-run, measure)") {
-                HStack {
+                AdaptiveStack {
                     Button("Run gradient check on 8 random weights") { runCheck() }.buttonStyle(.borderedProminent)
                     Text("Our model has \(app.trainer.parameterCount.formatted()) weights. One backward pass gives *all* their gradients at once.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if !checks.isEmpty {
-                    Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                    Grid(alignment: .leading, horizontalSpacing: Platform.compact ? 8 : 18, verticalSpacing: 6) {
                         GridRow {
                             Text("Weight").bold(); Text("Backprop").bold(); Text("Brute force").bold(); Text("")
                         }
                         ForEach(checks) { c in
                             GridRow {
-                                Text(c.name).font(.system(.callout, design: .monospaced))
+                                Text(c.name).font(.system(Platform.compact ? .caption2 : .callout, design: .monospaced))
                                 Text(String(format: "%+.6f", c.analytic)).monospacedDigit()
                                 Text(String(format: "%+.6f", c.numeric)).monospacedDigit()
                                 Image(systemName: c.ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(c.ok ? .green : .red)
                             }
                         }
                     }
-                    .font(.callout)
+                    .font(Platform.compact ? .caption : .callout)
+                    .scrollsSidewaysOnPhone()
                 }
             }
 
@@ -135,6 +162,7 @@ struct BackpropChapter: View {
     }
 
     private var arrow: some View { Image(systemName: "arrow.right").foregroundStyle(.secondary) }
+    private var downArrow: some View { Image(systemName: "arrow.down").foregroundStyle(.secondary) }
 
     private func node(_ k: String, _ caption: String, _ g: Graph, _ vals: Set<String>, _ grads: Set<String>, _ color: Color) -> some View {
         VStack(spacing: 3) {

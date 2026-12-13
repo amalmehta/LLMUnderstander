@@ -40,7 +40,7 @@ struct AgentTrainingChapter: View {
             rlCard
 
             Card(title: "Credit assignment over many steps", subtitle: "The reward arrives only at the very end") {
-                HStack(spacing: 4) {
+                WrappingRow(spacing: 4) {
                     ForEach(["run tests", "read file", "think", "edit", "run tests", "answer"], id: \.self) { s in
                         Text(s).font(.caption).padding(.horizontal, 8).padding(.vertical, 6)
                             .background(Color.orange.opacity(0.12), in: Capsule())
@@ -76,16 +76,18 @@ struct AgentTrainingChapter: View {
         let p = Num.softmax(rl.logits)
         let hacked = p[2] > 0.5
         return Card(title: "RL with a verifiable reward — live", subtitle: "The policy picks a strategy for \"make the failing test pass\". Each update samples 16 attempts and applies REINFORCE.") {
-            HStack {
-                Button(remaining > 0 ? "Training…" : "Run 150 updates") { remaining = 150 }
-                    .buttonStyle(.borderedProminent).tint(.green).disabled(remaining > 0)
-                Button("Reset") { reset() }
-                Spacer()
+            AdaptiveStack(horizontalAlignment: .leading) {
+                HStack {
+                    Button(remaining > 0 ? "Training…" : "Run 150 updates") { remaining = 150 }
+                        .buttonStyle(.borderedProminent).tint(.green).disabled(remaining > 0)
+                    Button("Reset") { reset() }
+                }
+                if !Platform.compact { Spacer() }
                 Toggle("Checker also verifies the tests weren't modified", isOn: Binding(get: { robust }, set: { robust = $0; reset() }))
                     .toggleStyle(.switch)
                     .accessibilityIdentifier("robustChecker")
             }
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 Chart(AgentRL.strategies) { s in
                     BarMark(x: .value("p", p[s.id]), y: .value("strategy", s.name))
                         .foregroundStyle(s.tampers ? Color.red : (s.id == 0 ? Color.green : Color.gray))
@@ -113,6 +115,7 @@ struct AgentTrainingChapter: View {
                 ForEach(AgentRL.strategies) { s in
                     Text("**\(s.name)** — \(s.detail); tests pass \(Int(s.passRate * 100))% of the time\(s.tampers ? " (by tampering)" : "")")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if rl.episodes >= 1500 {

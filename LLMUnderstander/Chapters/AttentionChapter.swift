@@ -29,13 +29,15 @@ struct AttentionChapter: View {
                 let q = min(query, ids.count - 1)
                 let labels = ids.map { tok.display($0) }
 
-                Card(title: "Attention patterns inside the tiny model", subtitle: "Row = the token doing the looking. Column = the token being looked at. Darker = more attention. Click a row.") {
-                    HStack {
+                Card(title: "Attention patterns inside the tiny model", subtitle: "Row = the token doing the looking. Column = the token being looked at. Darker = more attention. \(Platform.click) a row.") {
+                    AdaptiveStack(spacing: 8) {
                         TextField("Text", text: $text).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
-                        Picker("Layer", selection: $layer) { ForEach(0..<model.config.nLayers, id: \.self) { Text("Layer \($0 + 1)").tag($0) } }
-                            .frame(width: 140)
-                        Picker("Head", selection: $head) { ForEach(0..<model.config.nHeads, id: \.self) { Text("Head \($0 + 1)").tag($0) } }
-                            .frame(width: 130)
+                        HStack {
+                            Picker("Layer", selection: $layer) { ForEach(0..<model.config.nLayers, id: \.self) { Text("Layer \($0 + 1)").tag($0) } }
+                                .frame(width: Platform.compact ? nil : 140)
+                            Picker("Head", selection: $head) { ForEach(0..<model.config.nHeads, id: \.self) { Text("Head \($0 + 1)").tag($0) } }
+                                .frame(width: Platform.compact ? nil : 130)
+                        }
                     }
                     ScrollView(.horizontal) {
                         Heatmap(values: trace.attention[layer][head], rowLabels: labels, colLabels: labels,
@@ -50,7 +52,7 @@ struct AttentionChapter: View {
                     let raw = trace.scores[layer][head][q]
                     let visible = Array(raw.prefix(q + 1)).map { $0 * sharpness }
                     let weights = Num.softmax(visible)
-                    HStack(alignment: .top, spacing: 24) {
+                    AdaptiveStack(verticalAlignment: .top, spacing: 24) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("① Scores: query · key ÷ √\(model.config.headDim)").font(.subheadline.weight(.semibold))
                             Chart(Array(visible.enumerated()), id: \.offset) { j, s in
@@ -75,14 +77,16 @@ struct AttentionChapter: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    HStack {
-                        Text("What if the scores were bigger? ×\(String(format: "%.1f", sharpness))").font(.callout).frame(width: 260, alignment: .leading)
-                        Slider(value: $sharpness, in: 0...5)
-                        Button("Reset") { sharpness = 1 }
+                    AdaptiveStack(spacing: 4) {
+                        Text("What if the scores were bigger? ×\(String(format: "%.1f", sharpness))").font(.callout).wideFrame(width: 260, alignment: .leading)
+                        HStack {
+                            Slider(value: $sharpness, in: 0...5)
+                            Button("Reset") { sharpness = 1 }
+                        }
                     }
                     Text("Bigger scores make softmax pick one token decisively; scores near zero spread attention evenly. That's why scores are divided by √(head size) — so they don't get too big just because vectors are long.")
                         .font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 6) {
+                    WrappingRow(spacing: 6) {
                         Text("Pick a position:").font(.caption)
                         ForEach(Array(labels.enumerated()), id: \.offset) { j, l in
                             Button(l) { query = j }

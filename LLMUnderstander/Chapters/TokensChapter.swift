@@ -18,8 +18,8 @@ struct TokensChapter: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 15, design: .monospaced))
                 Picker("", selection: $mode) {
-                    Text("Characters (what our tiny model uses)").tag(0)
-                    Text("BPE subwords (what real LLMs use)").tag(1)
+                    Text(Platform.compact ? "Characters" : "Characters (what our tiny model uses)").tag(0)
+                    Text(Platform.compact ? "BPE subwords" : "BPE subwords (what real LLMs use)").tag(1)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -39,7 +39,7 @@ struct TokensChapter: View {
                     }
                 }
                 .padding(.vertical, 4)
-                HStack(spacing: 12) {
+                WrappingRow(spacing: 12) {
                     StatTile(label: "Characters", value: "\(text.count)")
                     StatTile(label: "Tokens", value: "\(pieces.count)", color: .orange)
                     StatTile(label: "Characters per token", value: String(format: "%.1f", Double(text.count) / Double(max(pieces.count, 1))), color: .green)

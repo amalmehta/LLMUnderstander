@@ -45,15 +45,15 @@ struct InferenceChapter: View {
         let kept = Set(InferenceMaths.nucleus(probs, p: topP))
         let top = probs.indices.sorted { probs[$0] > probs[$1] }.prefix(12)
         return Card(title: "Live: choosing the next token", subtitle: "Temperature reshapes the probabilities; top-p then keeps only the likeliest tokens that together reach p") {
-            HStack(spacing: 12) {
-                TextField("Prompt", text: $prompt).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced)).frame(width: 260)
+            AdaptiveStack(spacing: 12) {
+                TextField("Prompt", text: $prompt).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced)).wideFrame(width: 260)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Temperature \(String(format: "%.2f", temperature))").font(.caption).monospacedDigit()
-                    Slider(value: $temperature, in: 0.1...2).frame(width: 160)
+                    Slider(value: $temperature, in: 0.1...2).wideFrame(width: 160)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Top-p \(String(format: "%.2f", topP))").font(.caption).monospacedDigit()
-                    Slider(value: $topP, in: 0.05...1).frame(width: 160)
+                    Slider(value: $topP, in: 0.05...1).wideFrame(width: 160)
                 }
             }
             if !probs.isEmpty {
@@ -92,7 +92,7 @@ struct InferenceChapter: View {
                 Text("Your tiny model").tag(false)
                 Text("GPT-3 sized (175B)").tag(true)
             }
-            .pickerStyle(.segmented).frame(width: 340)
+            .pickerStyle(.segmented).wideFrame(width: 340)
             Chart {
                 ForEach(points, id: \.0) { t, w, wo in
                     LineMark(x: .value("position", t), y: .value("work", wo), series: .value("s", "without"))
@@ -105,11 +105,11 @@ struct InferenceChapter: View {
             .chartYAxisLabel("multiply-adds")
             .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { Text(Format.big(v.as(Double.self) ?? 0)) } } }
             .frame(height: 200)
-            HStack(spacing: 16) {
+            AdaptiveStack(spacing: 16) {
                 legend(.gray, "without a cache: recompute every earlier token")
                 legend(.purple, "with a cache: only the new token, plus attention over the stored keys")
             }
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 StatTile(label: "Token \(Int(maxT)), without", value: Format.big(last.2), color: .gray)
                 StatTile(label: "Token \(Int(maxT)), with", value: Format.big(last.1), color: .purple)
                 StatTile(label: "Saving", value: String(format: "%.0f×", last.2 / last.1), color: .green)
@@ -128,19 +128,19 @@ struct InferenceChapter: View {
         let speed = InferenceMaths.speedup(acceptance: acceptance, draft: k, draftCost: draftCost)
         let curve = (1...8).map { ($0, InferenceMaths.speedup(acceptance: acceptance, draft: $0, draftCost: draftCost)) }
         return Card(title: "Speculative decoding: guess ahead, check in one go", subtitle: "A small draft model writes k tokens; the big model checks them all in one pass and keeps the ones it agrees with") {
-            HStack(alignment: .top, spacing: 24) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     slider("Draft accepted", value: $acceptance, range: 0.1...0.95, text: "\(Int((acceptance * 100).rounded()))%")
                     slider("Draft length k", value: $draft, range: 1...8, step: 1, text: "\(k)")
                     slider("Draft step cost", value: $draftCost, range: 0.01...0.5, text: "\(Int((draftCost * 100).rounded()))% of big")
-                    HStack(spacing: 10) {
+                    WrappingRow(spacing: 10) {
                         StatTile(label: "Tokens per big pass", value: String(format: "%.2f", perPass), color: .purple)
                         StatTile(label: "Expected speed-up", value: String(format: "%.2f×", speed), color: speed >= 1 ? .green : .pink)
                     }
                     Text("The output is exactly what the big model alone would write: a rejected token is replaced by one sampled from the big model, so only speed changes. Formula from Leviathan, Kalman and Matias (2023).")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(width: 400)
+                .wideFrame(width: 400)
                 Chart(curve, id: \.0) { k2, s in
                     BarMark(x: .value("k", "\(k2)"), y: .value("speed-up", s))
                         .foregroundStyle(k2 == k ? Color.purple : Color.purple.opacity(0.3))
