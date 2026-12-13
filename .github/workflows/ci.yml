@@ -37,3 +37,14 @@ jobs:
       - run: >
           xcodebuild test -project "LLM Understander.xcodeproj" -scheme "LLM Understander"
           -only-testing:"Engine Tests" -destination "platform=macOS" -derivedDataPath build/ci -quiet
+
+  iphone:
+    name: iPhone build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Build only: the shared chapter code must still compile for iPhone. The iPhone tests run locally in the simulator.
+      - run: >
+          xcodebuild build -project "LLM Understander.xcodeproj" -scheme "LLM Understander iOS"
+          -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
+          -derivedDataPath build/ci-ios CODE_SIGNING_ALLOWED=NO -quiet
