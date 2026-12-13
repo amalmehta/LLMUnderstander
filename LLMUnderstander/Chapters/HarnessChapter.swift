@@ -60,9 +60,9 @@ struct HarnessChapter: View {
             Prose("The **harness** is everything around the model: the program that assembles the prompt, offers tools, runs the loop, enforces permissions and manages memory. The weights decide *how well* the agent thinks; the harness decides what it can see and do.")
             Prose("Put the same model in two different harnesses and you get two noticeably different agents. Much of the progress in practical agents has come from better harnesses, not just better models.")
 
-            Card(title: "Anatomy of a harness", subtitle: "Click a part") {
-                HStack(alignment: .top, spacing: 20) {
-                    LazyVGrid(columns: [GridItem(.fixed(170)), GridItem(.fixed(170))], spacing: 8) {
+            Card(title: "Anatomy of a harness", subtitle: "\(Platform.click) a part") {
+                AdaptiveStack(verticalAlignment: .top, spacing: 20) {
+                    LazyVGrid(columns: Platform.compact ? [GridItem(.flexible()), GridItem(.flexible())] : [GridItem(.fixed(170)), GridItem(.fixed(170))], spacing: 8) {
                         ForEach(Part.allCases) { p in
                             Button { part = p } label: {
                                 Label(p.title, systemImage: p.icon)
@@ -75,7 +75,7 @@ struct HarnessChapter: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .frame(width: 350)
+                    .wideFrame(width: 350)
                     VStack(alignment: .leading, spacing: 8) {
                         Label(part.title, systemImage: part.icon).font(.title3.weight(.semibold))
                         Text(part.text).font(.system(size: 15)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
@@ -110,10 +110,12 @@ struct HarnessChapter: View {
             (t, ContextBudget.segments(turns: t, compaction: compaction).segments.reduce(0) { $0 + $1.tokens })
         }
         return Card(title: "The context window fills up", subtitle: "A long simulated session. Each turn adds messages and tool output (some tool outputs are huge).") {
-            HStack {
-                Text("After \(Int(turns)) turns").monospacedDigit().frame(width: 120, alignment: .leading)
-                Slider(value: $turns, in: 0...100, step: 1)
-                Toggle("Compaction", isOn: $compaction).toggleStyle(.switch)
+            AdaptiveStack {
+                HStack {
+                    Text("After \(Int(turns)) turns").monospacedDigit().frame(width: 120, alignment: .leading)
+                    Slider(value: $turns, in: 0...100, step: 1)
+                }
+                Toggle("Compaction", isOn: $compaction).toggleStyle(.switch).fixedSize()
             }
             .font(.callout)
             GeometryReader { g in
@@ -134,7 +136,7 @@ struct HarnessChapter: View {
             .accessibilityElement()
             .accessibilityLabel("Context window")
             .accessibilityValue("\(Int(used).formatted()) of \(Int(ContextBudget.window).formatted()) tokens used" + (used > ContextBudget.window ? ", over the limit" : ""))
-            HStack(spacing: 14) {
+            WrappingRow(spacing: 14) {
                 ForEach(r.segments) { s in
                     HStack(spacing: 5) {
                         RoundedRectangle(cornerRadius: 2).fill((colors[s.id] ?? .gray).opacity(0.7)).frame(width: 12, height: 10)
@@ -153,7 +155,7 @@ struct HarnessChapter: View {
             .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { Text(Format.big(v.as(Double.self) ?? 0)) } } }
             .chartXAxisLabel("turn")
             .frame(height: 160)
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 StatTile(label: "Context used", value: String(format: "%.0f%%", 100 * used / ContextBudget.window), color: r.overflow ? .red : .blue)
                 StatTile(label: "Compactions so far", value: "\(r.compactions)", color: .teal)
                 if r.overflow {
@@ -172,18 +174,19 @@ struct HarnessChapter: View {
         let calls = AgentScript.events.filter { $0.kind == .toolCall }
         return Card(title: "Permissions: who gets asked?", subtitle: "The tool calls from Chapter \(Chapter.agentLoop.number)'s run, under three policies") {
             Picker("", selection: $policy) { ForEach(Policy.allCases) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden()
+                .segmentedOrMenu().labelsHidden().pickerName("Policy")
             VStack(spacing: 6) {
                 ForEach(calls) { c in
                     let isWrite = c.content.contains("edit_file")
                     let outcome = outcome(isWrite: isWrite)
-                    HStack {
+                    AdaptiveStack(spacing: 4) {
                         Text(c.content).font(.system(size: 11.5, design: .monospaced)).lineLimit(1).truncationMode(.tail)
-                        Spacer()
+                        if !Platform.compact { Spacer() }
                         Label(outcome.0, systemImage: outcome.1)
                             .font(.caption.weight(.semibold)).foregroundStyle(outcome.2)
-                            .frame(width: 230, alignment: .leading)
+                            .wideFrame(width: 230, alignment: .leading)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
                     .background(outcome.2.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                 }

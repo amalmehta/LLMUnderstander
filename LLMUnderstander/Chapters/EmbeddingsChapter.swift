@@ -42,9 +42,9 @@ struct EmbeddingsChapter: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
 
-            Card(title: "The embedding map", subtitle: "All \(tok.size) token embeddings squashed from \(d) dimensions to 2 (PCA). Click a token to find its nearest neighbours.") {
+            Card(title: "The embedding map", subtitle: "All \(tok.size) token embeddings squashed from \(d) dimensions to 2 (PCA). \(Platform.click) a token to find its nearest neighbours.") {
                 let pts = Self.project(model.wte)
-                HStack(alignment: .top, spacing: 20) {
+                AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                     Chart(pts) { p in
                         PointMark(x: .value("PC1", p.x), y: .value("PC2", p.y))
                             .foregroundStyle(by: .value("Kind", p.kind))
@@ -81,10 +81,10 @@ struct EmbeddingsChapter: View {
                             }
                             Text("cosine similarity of the full \(d)-number rows").font(.caption2).foregroundStyle(.secondary)
                         } else {
-                            Text("Click a dot").foregroundStyle(.secondary)
+                            Text("\(Platform.click) a dot").foregroundStyle(.secondary)
                         }
                     }
-                    .frame(width: 210, alignment: .leading)
+                    .wideFrame(width: 210, alignment: .leading)
                 }
                 Text(app.trainer.isTrained
                      ? "After training, letters that play similar roles tend to drift together — vowels often cluster, and space and full stop sit apart."

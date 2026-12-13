@@ -40,6 +40,53 @@ struct TourView: View {
     private let steps = TourStep.all
 
     var body: some View {
+        if Platform.compact { phoneBody } else { wideBody }
+    }
+
+    /// iPhone: the stage is pinned across the top and the captions scroll underneath it.
+    private var phoneBody: some View {
+        let stepHeight = max(viewport.height * 0.75, 280)
+        let headerHeight = max(viewport.height * 0.5, 220)
+        let position = max(0, min(Double(steps.count - 1) + 0.999, Double((offset - headerHeight + viewport.height * 0.5) / stepHeight)))
+        let current = Int(position.rounded(.down))
+        let local = position - Double(current)
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header.frame(height: headerHeight, alignment: .topLeading)
+                ForEach(steps) { s in
+                    caption(s, active: s.id == current)
+                        .frame(height: stepHeight, alignment: .center)
+                }
+                ending.frame(height: viewport.height * 0.9, alignment: .top)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .named("tour")).minY } action: { offset = $0 }
+        }
+        .coordinateSpace(name: "tour")
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 8) {
+                TourStage(step: current, local: local)
+                    .frame(height: 300)
+                progressBar(position: position, inset: 0)
+            }
+            .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 10)
+            .background(Color.pageBackground)
+        }
+        .background(Color.pageBackground)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationTitle("Tour")
+        .task {
+            try? await Task.sleep(for: .seconds(20))
+            if !Task.isCancelled { app.markRead(.tour) }
+        }
+    }
+
+    @ViewBuilder private var wideBody: some View {
         let stepHeight = max(viewport.height * 0.8, 360)
         let headerHeight = max(viewport.height * 0.45, 260)
         // Position along the tour: 0 at the first step, fractional in between.
@@ -71,7 +118,7 @@ struct TourView: View {
         }
         .coordinateSpace(name: "tour")
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
-        .overlay(alignment: .bottom) { progressBar(position: position) }
+        .overlay(alignment: .bottom) { progressBar(position: position, inset: 36).padding(.bottom, 12) }
         .navigationTitle("Tour")
         .task {
             try? await Task.sleep(for: .seconds(20))
@@ -82,12 +129,13 @@ struct TourView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("TOUR").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(.indigo)
-            Text("One sentence, all the way through").font(.system(size: 30, weight: .bold, design: .rounded))
+            Text("One sentence, all the way through").font(.system(size: Platform.compact ? 26 : 30, weight: .bold, design: .rounded))
                 .fixedSize(horizontal: false, vertical: true)
-            Text(Chapter.tour.tagline).font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Chapter.tour.tagline).font(Platform.compact ? .body : .title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Label("Scroll down", systemImage: "arrow.down").font(.callout).foregroundStyle(.secondary).padding(.top, 6)
         }
         .padding(.bottom, 30)
+        .padding(.top, Platform.compact ? 16 : 0)
     }
 
     private func caption(_ s: TourStep, active: Bool) -> some View {
@@ -98,7 +146,7 @@ struct TourView: View {
             Button { app.selected = s.chapter } label: {
                 Label("Open \(s.chapter.menuTitle)", systemImage: "arrow.right")
             }
-            .buttonStyle(.link).padding(.top, 2)
+            .linkButtonStyle().padding(.top, 2)
         }
         .opacity(active ? 1 : 0.35)
         .animation(.easeOut(duration: 0.2), value: active)
@@ -117,7 +165,7 @@ struct TourView: View {
         .padding(.top, 40)
     }
 
-    private func progressBar(position: Double) -> some View {
+    private func progressBar(position: Double, inset: CGFloat) -> some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.08))
@@ -126,7 +174,7 @@ struct TourView: View {
             }
         }
         .frame(height: 4)
-        .padding(.horizontal, 36).padding(.bottom, 12)
+        .padding(.horizontal, inset)
         .accessibilityElement()
         .accessibilityLabel("Tour progress")
         .accessibilityValue("step \(Int(position) + 1) of \(steps.count)")

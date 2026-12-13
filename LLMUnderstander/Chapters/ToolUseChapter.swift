@@ -73,7 +73,8 @@ struct ToolUseChapter: View {
                 HStack(spacing: 6) {
                     ForEach(Array(stages.enumerated()), id: \.offset) { i, s in
                         Button { go(i) } label: {
-                            Text(s.0).font(.system(size: 12, weight: .semibold))
+                            // iPhone has room for the numbers only; the step's name sits above its text.
+                            Text(Platform.compact ? String(s.0.prefix(1)) : s.0).font(.system(size: Platform.compact ? 16 : 12, weight: .semibold))
                                 .padding(.vertical, 7).padding(.horizontal, 10)
                                 .frame(maxWidth: .infinity)
                                 .background(Color.green.opacity(i == stage ? 0.3 : (i < stage ? 0.12 : 0.04)), in: RoundedRectangle(cornerRadius: 8))
@@ -81,6 +82,9 @@ struct ToolUseChapter: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                if Platform.compact {
+                    Text(stages[stage].0.dropFirst(2)).font(.headline)
                 }
                 Text(stages[stage].1).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .topLeading)
@@ -98,7 +102,7 @@ struct ToolUseChapter: View {
                     }
                 case 3:
                     code(call, label: "parsed tool call", color: .pink, dim: true)
-                    HStack(spacing: 10) {
+                    WrappingRow(spacing: 10) {
                         check("valid JSON"); check("matches schema"); check("allowed by permissions"); check("ran search_docs()")
                     }
                     code(result, label: "tool result, added to the context", color: .blue)
@@ -163,9 +167,17 @@ struct ToolUseChapter: View {
     private func code(_ s: String, label: String, color: Color, dim: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label.uppercased()).font(.system(size: 9, weight: .bold)).foregroundStyle(color)
-            Text(s).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            if Platform.compact && s.contains("\n") {
+                // Indented code reads badly when wrapped on a narrow screen, so it scrolls sideways.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(s).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        .fixedSize()
+                }
+            } else {
+                Text(s).font(.system(size: Platform.compact ? 11 : 12, design: .monospaced)).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(10)
         .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))

@@ -62,8 +62,8 @@ struct BlockChapter: View {
         ChapterPage(chapter: .block) {
             Prose("A transformer is a stack of identical **blocks**. Each block does two things: let tokens talk to each other (**attention**), then let each token think on its own (**MLP**). Around both are **shortcuts** that add the result back onto the input.")
 
-            Card(title: "Inside one block", subtitle: "Click a part") {
-                HStack(alignment: .top, spacing: 28) {
+            Card(title: "Inside one block", subtitle: "\(Platform.click) a part") {
+                AdaptiveStack(verticalAlignment: .top, spacing: 28) {
                     blockDiagram
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -94,7 +94,7 @@ struct BlockChapter: View {
             }
 
             Card(title: "How many weights?", subtitle: "Standard GPT layout: about 12·d² per block, plus the embedding table") {
-                HStack(spacing: 8) {
+                WrappingRow(spacing: 8) {
                     preset("Our tiny model", model.config.nLayers, model.config.dModel, model.config.vocab)
                     preset("GPT-2 small", 12, 768, 50257)
                     preset("GPT-2 XL", 48, 1600, 50257)
@@ -105,7 +105,7 @@ struct BlockChapter: View {
                 slider("Width (d)", $width, 16...16384, "%.0f")
                 slider("Vocabulary", $vocab, 20...256000, "%.0f")
                 let p = ParamCount.estimate(layers: Int(layers), dModel: Int(width), vocab: Int(vocab))
-                HStack(spacing: 12) {
+                WrappingRow(spacing: 12) {
                     StatTile(label: "Parameters", value: Format.big(p), color: .orange)
                     StatTile(label: "Memory at 2 bytes each", value: Format.big(p * 2) + "B", color: .blue)
                     StatTile(label: "Share in blocks", value: String(format: "%.0f%%", 100 * 12 * layers * width * width / p), color: .green)

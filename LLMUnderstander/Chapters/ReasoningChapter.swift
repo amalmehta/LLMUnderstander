@@ -45,7 +45,8 @@ struct ReasoningChapter: View {
 
     private var liveCard: some View {
         Card(title: "Live: GRPO on a toy reasoning model", subtitle: "Sums of 2–6 digits. Before answering, the model picks how many additions to write out; the rest it does in its head, where each is right only \(Int(ReasoningToy.headAccuracy * 100))% of the time.") {
-            HStack(spacing: 10) {
+            AdaptiveStack(spacing: 10) {
+                WrappingRow(spacing: 10) {
                 Button { running.toggle() } label: {
                     Label(running ? "Pause" : (updates == 0 ? "Train with GRPO" : "Resume"), systemImage: running ? "pause.fill" : "play.fill")
                         .frame(minWidth: 130)
@@ -54,20 +55,21 @@ struct ReasoningChapter: View {
                 .disabled(updates >= 300)
                 Button("One update") { step() }.disabled(running || updates >= 300)
                 Button { reset() } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
-                Spacer()
+                }
+                if !Platform.compact { Spacer() }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Thinking cost: \(String(format: "%.2f", toy.lengthCost)) per step").font(.caption)
-                    Slider(value: $toy.lengthCost, in: 0...0.15).frame(width: 180)
+                    Slider(value: $toy.lengthCost, in: 0...0.15).wideFrame(width: 180)
                         .accessibilityLabel("Thinking cost per step")
                 }
             }
-            HStack(spacing: 10) {
+            WrappingRow(spacing: 10) {
                 StatTile(label: "Updates", value: "\(updates)", color: .pink)
                 StatTile(label: "Accuracy", value: String(format: "%.0f%%", toy.expectedAccuracy * 100), color: .green)
                 StatTile(label: "Average thinking", value: String(format: "%.1f steps", toy.expectedLength), color: .purple)
                 StatTile(label: "Groups with no signal", value: updates == 0 ? "—" : "\(silentCount) of \(updates)", color: .gray)
             }
-            HStack(alignment: .top, spacing: 18) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Over training").font(.subheadline.weight(.semibold))
                     Chart {
@@ -83,7 +85,7 @@ struct ReasoningChapter: View {
                     .chartYAxis { AxisMarks(values: [0, 0.5, 1]) { v in AxisGridLine(); AxisValueLabel { Text("\(Int((v.as(Double.self) ?? 0) * 100))%") } } }
                     .chartXAxisLabel("GRPO updates")
                     .frame(height: 170)
-                    HStack(spacing: 14) {
+                    AdaptiveStack(spacing: 14) {
                         legend(.green, "accuracy")
                         legend(.purple, "thinking length (share of the 6-step maximum)")
                     }
@@ -94,7 +96,7 @@ struct ReasoningChapter: View {
                     Text("Darker = more likely. The outlined box is one step per addition, just enough.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                .frame(width: 330)
+                .wideFrame(width: 330)
             }
             groupView
         }
@@ -134,7 +136,7 @@ struct ReasoningChapter: View {
     @ViewBuilder private var groupView: some View {
         if let g = lastGroup {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
+                AdaptiveStack(spacing: 4) {
                     Text("Latest group: \(g.problem.map(String.init).joined(separator: " + ")) = \(g.problem.reduce(0, +))")
                         .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     if g.silent {
@@ -143,7 +145,7 @@ struct ReasoningChapter: View {
                             .background(Color.gray.opacity(0.18), in: Capsule())
                     }
                 }
-                HStack(spacing: 6) {
+                WrappingRow(spacing: 6) {
                     ForEach(Array(g.answers.enumerated()), id: \.offset) { _, a in
                         VStack(spacing: 3) {
                             Image(systemName: a.correct ? "checkmark.circle.fill" : "xmark.circle")
@@ -153,7 +155,7 @@ struct ReasoningChapter: View {
                                 .foregroundStyle(a.advantage > 0 ? .green : (a.advantage < 0 ? .pink : .secondary))
                         }
                         .frame(width: 62).padding(.vertical, 6)
-                        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color.pageBackground, in: RoundedRectangle(cornerRadius: 8))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(a.thinking) steps, \(a.correct ? "right" : "wrong"), advantage \(String(format: "%.1f", a.advantage))")
                     }
@@ -174,7 +176,7 @@ struct ReasoningChapter: View {
         var r = SplitMix64(seed: UInt64(updates / 10 + example.reduce(0, +)))
         let w = ReasoningToy.working(example, thinking: k, rng: &r)
         return Card(title: "What its answer looks like right now", subtitle: "The model's most likely thinking length for this problem, written out") {
-            HStack(alignment: .top, spacing: 20) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Q: \(example.map(String.init).joined(separator: " + ")) = ?").font(.system(size: 14, design: .monospaced))
                     if w.lines.isEmpty {

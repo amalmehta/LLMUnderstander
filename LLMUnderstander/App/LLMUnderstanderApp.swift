@@ -8,10 +8,14 @@ struct LLMUnderstanderApp: App {
         WindowGroup("LLM Understander") {
             ContentView()
                 .environment(app)
+                #if os(macOS)
                 .frame(minWidth: 1050, minHeight: 700)
+                #endif
                 .task { await Snapshotter.runIfRequested(app) }
         }
+        #if os(macOS)
         .defaultSize(width: 1320, height: 880)
+        #endif
         .commands {
             CommandGroup(replacing: .help) {
                 Button("Send Feedback…") { app.showFeedback = true }
@@ -35,15 +39,18 @@ struct LLMUnderstanderApp: App {
             }
         }
 
+        #if os(macOS)
         Settings {
             SettingsView()
                 .environment(app)
         }
+        #endif
     }
 }
 
 struct ContentView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var app = app
@@ -66,12 +73,25 @@ struct ContentView: View {
             }
             .navigationSplitViewColumnWidth(min: 230, ideal: 250)
             .safeAreaInset(edge: .bottom) { FeedbackTab() }
+            #if os(iOS)
+            .navigationTitle("LLM Understander")
+            .toolbar {
+                Button { app.showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+            }
+            #endif
         } detail: {
             ChapterView(chapter: app.selected ?? .tour)
                 .id(app.selected)
         }
         .sheet(isPresented: $app.showFeedback) { FeedbackSheet() }
+        #if os(iOS)
+        .sheet(isPresented: $app.showSettings) { SettingsView() }
+        #endif
         .overlay { OpeningAnimation() }
+        // On iPhone the app can be closed at any moment: stop training so the model is saved.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { app.trainer.pause() }
+        }
     }
 }
 
@@ -139,11 +159,12 @@ private struct OpeningAnimation: View {
     var body: some View {
         ZStack {
             if phase < 2 && !AppState.isAutomated {
-                Color(nsColor: .windowBackgroundColor)
+                Color.pageBackground
                     .opacity(phase == 0 ? 1 : 0.85)
                 VStack(spacing: 12) {
-                    Image(nsImage: NSApp.applicationIconImage)
+                    Platform.appIcon
                         .resizable().frame(width: 112, height: 112)
+                        .clipShape(RoundedRectangle(cornerRadius: Platform.compact ? 25 : 0, style: .continuous))
                         .scaleEffect(reduceMotion ? 1 : (phase == 1 ? 1 : 0.6))
                     Text("LLM Understander").font(.system(size: 22, weight: .semibold, design: .rounded))
                         .opacity(phase == 1 ? 1 : 0)

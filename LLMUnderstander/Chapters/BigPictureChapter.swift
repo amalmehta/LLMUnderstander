@@ -6,7 +6,7 @@ struct BigPictureChapter: View {
             Prose("A large language model is a function that reads some text and outputs **a probability for every possible next piece of text**. That's it. Everything impressive — answering questions, writing code, holding a conversation — comes from doing that one thing extremely well, over and over.")
             Prose("**Training** is how the function gets good: show it text, measure how wrong its guesses are, and nudge its billions of numbers (its *weights*) so it's a little less wrong next time. Repeat trillions of times.")
 
-            Card(title: "The three stages", subtitle: "Click any stage to jump to its chapter") {
+            Card(title: "The three stages", subtitle: "\(Platform.click) any stage to jump to its chapter") {
                 FlowRow(steps: [
                     .init(title: "Raw text", detail: "web pages, books, code", color: .gray, chapter: .pretraining),
                     .init(title: "Tokens", detail: "text → numbers", color: .blue, chapter: .tokens),
@@ -18,10 +18,12 @@ struct BigPictureChapter: View {
                 ])
             }
 
-            HStack(alignment: .top, spacing: 20) {
-                Card(title: "The one loop inside every stage", subtitle: "Click a step to learn how it works") {
-                    LoopCircle()
-                        .frame(height: 440)
+            AdaptiveStack(verticalAlignment: .top, spacing: 20) {
+                Card(title: "The one loop inside every stage", subtitle: "\(Platform.click) a step to learn how it works") {
+                    ScaledToFit(width: 560, height: 440) {
+                        LoopCircle()
+                    }
+                        .frame(height: Platform.compact ? nil : 440)
                         .frame(maxWidth: .infinity)
                 }
                 Card(title: "What changes between stages?") {
@@ -43,7 +45,7 @@ struct BigPictureChapter: View {
                 }
             }
 
-            KeyIdea("Learn the loop once and you understand every stage. Chapters 2–5 build the model, 6–9 show how it learns, 10–13 show how that loop is used at scale and then reshaped into an assistant that reasons, 14–16 how it's measured and used, and 17–21 how it becomes an agent. New here? The Tour, at the top of the sidebar, runs through it all in a few minutes.")
+            KeyIdea("Learn the loop once and you understand every stage. Chapters 2–5 build the model, 6–9 show how it learns, 10–13 show how that loop is used at scale and then reshaped into an assistant that reasons, 14–16 how it's measured and used, and 17–21 how it becomes an agent. New here? The Tour, at the top of the \(Platform.compact ? "chapter list" : "sidebar"), runs through it all in a few minutes.")
 
             GoDeeper(title: "what \"a probability for every next token\" means") {
                 Formula("p(text) = p(x₁) · p(x₂ | x₁) · p(x₃ | x₁, x₂) · … · p(xₙ | x₁ … xₙ₋₁)")
@@ -53,7 +55,7 @@ struct BigPictureChapter: View {
             }
 
             Card(title: "There's a real model inside this app") {
-                Prose("Most pictures in this app are not drawings — they are computed live by a tiny GPT (a few tens of thousands of weights) that runs on this Mac. It starts out knowing nothing. In **Chapter 9** you can train it and watch it learn English-like sentences in about a minute. Once trained, the tokens, embeddings, attention and predictions in the other chapters all come from it.")
+                Prose("Most pictures in this app are not drawings — they are computed live by a tiny GPT (a few tens of thousands of weights) that runs on this \(Platform.deviceName). It starts out knowing nothing. In **Chapter 9** you can train it and watch it learn English-like sentences in about a minute. Once trained, the tokens, embeddings, attention and predictions in the other chapters all come from it.")
             }
         }
     }
@@ -62,8 +64,8 @@ struct BigPictureChapter: View {
     private func row(_ stage: String, _ data: String, _ target: String, _ color: Color) -> some View {
         GridRow {
             Text(stage).fontWeight(.semibold).foregroundStyle(color)
-            Text(data)
-            Text(target)
+            Text(data).fixedSize(horizontal: false, vertical: true)
+            Text(target).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -107,7 +109,7 @@ struct LoopCircle: View {
                             }
                             .padding(6)
                             .frame(width: 138)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.teal.opacity(0.18) : Color(nsColor: .windowBackgroundColor)))
+                            .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.teal.opacity(0.18) : Color.pageBackground))
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Color.teal : Color.primary.opacity(0.1)))
                             .scaleEffect(on ? 1.06 : 1)
                             .animation(.spring(duration: 0.4), value: on)

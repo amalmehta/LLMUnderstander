@@ -55,7 +55,7 @@ struct EvalsChapter: View {
                 .chartYAxis { AxisMarks(values: [0, 0.25, 0.5, 0.75, 1]) { v in AxisGridLine(); AxisValueLabel { Text("\(Int((v.as(Double.self) ?? 0) * 100))%") } } }
                 .chartXAxisLabel("training step")
                 .frame(height: 220)
-                HStack(spacing: 16) {
+                AdaptiveStack(spacing: 16) {
                     legend(.teal, "per character: share of letters right, each given the right letters before it")
                     legend(.pink, "exact match: the whole word right, or nothing")
                 }
@@ -73,11 +73,11 @@ struct EvalsChapter: View {
         let z = gap / max(seDiff, 1e-9)
         let curve = stride(from: 10.0, through: 2000, by: 10).map { m in (m, 1.96 * Benchmark.standardError(p: p, n: Int(m))) }
         return Card(title: "How much can you trust a score?", subtitle: "The error bar of a benchmark score, from the number of questions alone") {
-            HStack(alignment: .top, spacing: 24) {
+            AdaptiveStack(verticalAlignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack { Text("Questions").frame(width: 110, alignment: .leading); Slider(value: $n, in: 10...2000); Text("\(Int(n))").monospacedDigit().frame(width: 44) }
                     HStack { Text("Score").frame(width: 110, alignment: .leading); Slider(value: $p, in: 0.02...0.98); Text("\(Int((p * 100).rounded()))%").monospacedDigit().frame(width: 44) }
-                    HStack(spacing: 10) {
+                    WrappingRow(spacing: 10) {
                         StatTile(label: "Standard error", value: String(format: "± %.1f points", se * 100), color: .teal)
                         StatTile(label: "95% interval", value: String(format: "%.0f%% – %.0f%%", max(0, p - 1.96 * se) * 100, min(1, p + 1.96 * se) * 100), color: .blue)
                     }
@@ -91,7 +91,7 @@ struct EvalsChapter: View {
                     Text("Treats the two models' scores as independent; a paired comparison on the same questions can be sharper.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                .frame(width: 430)
+                .wideFrame(width: 430)
                 Chart {
                     ForEach(curve, id: \.0) { m, w in
                         AreaMark(x: .value("questions", m), yStart: .value("low", -w * 100), yEnd: .value("high", w * 100))
