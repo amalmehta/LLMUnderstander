@@ -4,3 +4,9 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 .claude/
+
+# Build notes, kept local
+/CLAUDE.md
+/Shortcuts.md
+/llm understander.md
+/docs/PROMPTS.md
