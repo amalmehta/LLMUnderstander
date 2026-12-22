@@ -60,6 +60,4 @@ flowchart LR
 - [How to set up, run and use it](docs/INSTRUCTIONS.md)
 - [What's where in the code](docs/FILE-STRUCTURE.md)
 - [How it's designed](docs/SYSTEM-DESIGN.md)
-- [Prompt log](docs/PROMPTS.md)
 - [All chapter screenshots](docs/screenshots) · [on iPhone](docs/screenshots/iPhone)
-- [Project brief](llm%20understander.md)

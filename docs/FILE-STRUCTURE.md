@@ -3,7 +3,6 @@
 ```
 llm understander/
 ├── README.md                    Front page: screenshots and links
-├── llm understander.md          Project brief, assumptions and changelog
 ├── project.yml                  XcodeGen spec (source of truth for the Xcode project)
 ├── LLM Understander.xcodeproj   Generated Xcode project
 ├── LLMUnderstander/             App source
@@ -98,7 +97,6 @@ llm understander/
     ├── INSTRUCTIONS.md          Setup, run, use
     ├── FILE-STRUCTURE.md        This file
     ├── SYSTEM-DESIGN.md         Architecture, data, decisions, threat model, limits
-    ├── PROMPTS.md               Every prompt, by session
     └── screenshots/             One PNG per chapter; iPhone/ has the same for the iPhone app
 ```
 
